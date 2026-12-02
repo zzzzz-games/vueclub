@@ -3,7 +3,7 @@
 'use strict';
 var SUPA_URL = 'https://yascqopdkfglhslbnbmw.supabase.co';
 var SUPA_KEY = 'sb_publishable_m2IiCyaE3hcW77y4ZNZOew_OwkZESAI';
-var ROOM = 'vueclub-main-v1';
+var ROOM = 'vueclub-main-v1'; try { var rq = new URLSearchParams(location.search).get('room'); if (rq && /^[a-z0-9]{3,12}$/.test(rq)) ROOM = 'vueclub-t-' + rq; } catch (e) {}
 var K = 0.5; // internal pixels per world unit (pixel-art look)
 var $ = function (id) { return document.getElementById(id); };
 var cv = $('cv'), ctx = cv.getContext('2d'), cv2 = $('cv2'), c2 = cv2.getContext('2d');
@@ -389,11 +389,12 @@ function sendPos(force) {
 var yt = null, ytReady = false, cur = null, queue = [], playing = false, muted = false, pendingState = null;
 var tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
 window.onYouTubeIframeAPIReady = function () {
-  yt = new YT.Player('ytp', { width: 200, height: 113, playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin },
+  yt = new YT.Player('ytp', { width: 256, height: 200, playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin },
     events: { onReady: function () { ytReady = true; yt.setVolume(+$('vol').value); if (pendingState) { onMusic(pendingState); pendingState = null; } },
       onStateChange: function (e) { if (e.data === 0 && me.dj) djNext(); if (e.data === 1 && cur && !cur.title) { try { cur.title = yt.getVideoData().title; refreshMusicUI(); if (me.dj) sendMusic(); } catch (x) {} } },
       onError: function () { ytError(); } } });
 };
+window.__yt = function () { return yt; };
 function ytError() {
   $('ytErr').textContent = 'Ce lien YouTube ne peut pas être lu (privé, supprimé ou intégration bloquée).';
   if (me.dj) { feed('⚠️ Vidéo indisponible, on passe à la suivante.'); djNext(); }
@@ -449,27 +450,56 @@ function onMusic(p) {
 setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
 
 
-/* ---------- subtle ambience (WebAudio, no assets): street outdoors, muffled bass indoors ---------- */
-var AMB = null;
+/* ---------- moteur audio: ambiance rue/interieur + boucle house synthetique (secours quand aucun DJ ne joue), synchronisee sur l'horloge ---------- */
+var AMB = null, BPM = 124, nextBeat = 0, audioOk = false;
 function ambStart() {
-  if (AMB || !(window.AudioContext || window.webkitAudioContext)) return;
+  var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try {
-    var ac = new (window.AudioContext || window.webkitAudioContext)(), n = ac.sampleRate * 2, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0), last = 0;
-    for (var i = 0; i < n; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
-    var src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
-    var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; var gn = ac.createGain(); gn.gain.value = 0.0;
-    src.connect(lp); lp.connect(gn); gn.connect(ac.destination); src.start();
-    var th = ac.createOscillator(), tg = ac.createGain(); th.type = 'sine'; th.frequency.value = 52; tg.gain.value = 0; th.connect(tg); tg.connect(ac.destination); th.start();
-    AMB = { ac: ac, lp: lp, gn: gn, tg: tg };
+    if (!AMB) {
+      var ac = new AC(), n = ac.sampleRate * 2, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0), last = 0;
+      for (var i = 0; i < n; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+      var src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; var gn = ac.createGain(); gn.gain.value = 0;
+      src.connect(lp); lp.connect(gn); gn.connect(ac.destination); src.start();
+      var mlp = ac.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 600; mlp.Q.value = 0.707;
+      var mg = ac.createGain(); mg.gain.value = 0; mlp.connect(mg); mg.connect(ac.destination);
+      var nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = nb.getChannelData(0); for (var j = 0; j < nd.length; j++) nd[j] = Math.random() * 2 - 1;
+      AMB = { ac: ac, lp: lp, gn: gn, mlp: mlp, mg: mg, nb: nb, off: 0 }; window.__amb = AMB;
+      setInterval(sched, 100);
+    }
+    if (AMB.ac.state !== 'running') AMB.ac.resume();
   } catch (e) {}
 }
-function ambTick() {
-  if (!AMB) return; var out = me.y > 1800, t = AMB.ac.currentTime;
-  AMB.lp.frequency.setTargetAtTime(out ? 1400 : 380, t, 0.4); AMB.gn.gain.setTargetAtTime(muted ? 0 : (out ? 0.05 : 0.025), t, 0.4);
-  AMB.tg.gain.setTargetAtTime(muted ? 0 : (out ? 0.012 : 0.03), t, 0.4);
+function unlockAudio() {
+  ambStart();
+  if (AMB && AMB.ac.state === 'running' && !audioOk) { audioOk = true; var b = $('sndBtn'); if (b) b.classList.add('hidden'); }
+  if (ytReady && playing) { try { if (!muted) yt.unMute(); yt.playVideo(); } catch (e) {} }
 }
-addEventListener('pointerdown', ambStart, { once: true }); addEventListener('keydown', ambStart, { once: true });
-setInterval(ambTick, 500);
+['pointerup', 'click', 'touchend', 'keydown'].forEach(function (ev) { addEventListener(ev, unlockAudio, true); });
+function kick(t) { var o = AMB.ac.createOscillator(), g = AMB.ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28); o.connect(g); g.connect(AMB.mlp); o.start(t); o.stop(t + 0.3); }
+function hat(t, len, v) { var s = AMB.ac.createBufferSource(), f = AMB.ac.createBiquadFilter(), g = AMB.ac.createGain(); s.buffer = AMB.nb; f.type = 'highpass'; f.frequency.value = 7000; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f); f.connect(g); g.connect(AMB.mlp); s.start(t); s.stop(t + len + 0.02); }
+function bassN(t, f0) { var o = AMB.ac.createOscillator(), fl = AMB.ac.createBiquadFilter(), g = AMB.ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f0; fl.type = 'lowpass'; fl.frequency.setValueAtTime(700, t); fl.frequency.exponentialRampToValueAtTime(120, t + 0.2); g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); o.connect(fl); fl.connect(g); g.connect(AMB.mlp); o.start(t); o.stop(t + 0.26); }
+var BASSN = [55, 55, 65.4, 55, 73.4, 55, 65.4, 49];
+function sched() {
+  if (!AMB || AMB.ac.state !== 'running') return;
+  var ac = AMB.ac, spb = 60 / BPM, nowE = Date.now() / 1000, off = ac.currentTime - nowE;
+  if (playing || muted) { nextBeat = 0; return; }
+  if (!nextBeat || nextBeat < nowE - 0.2) nextBeat = Math.ceil(nowE / (spb / 2)) * (spb / 2);
+  while (nextBeat < nowE + 0.35) {
+    var idx = Math.round(nextBeat / (spb / 2)), t = nextBeat + off, step = ((idx % 16) + 16) % 16;
+    if (t > ac.currentTime) { if (step % 2 === 0) kick(t); else { hat(t, 0.09, 0.22); bassN(t, BASSN[((idx >> 1) % 8 + 8) % 8]); } if (step % 4 === 0) hat(t, 0.03, 0.08); }
+    nextBeat += spb / 2;
+  }
+}
+function ambTick() {
+  if (!AMB) return; var ac = AMB.ac, t = ac.currentTime, out = me.y > 1800, dd = Math.hypot(me.x - DJPOS.x, me.y - DJPOS.y);
+  var near = Math.max(0.12, Math.min(1, 1 - (dd - 250) / 2300));
+  AMB.lp.frequency.setTargetAtTime(out ? 1400 : 380, t, 0.4); AMB.gn.gain.setTargetAtTime(muted ? 0 : (out ? 0.05 : 0.025), t, 0.4);
+  var v = playing || muted ? 0 : (out ? 0.1 : 0.55 * near), fc = out ? 500 : 500 + 9000 * near * near;
+  AMB.mg.gain.setTargetAtTime(v, t, 0.3); AMB.mlp.frequency.setTargetAtTime(fc, t, 0.3);
+  if (ytReady && playing) { try { yt.setVolume(Math.round(+$('vol').value * (out ? 0.25 : near))); } catch (e) {} }
+}
+setInterval(ambTick, 300);
 
 /* ---------- drawing ---------- */
 var SKIN = ['#f1c9a5', '#d9a273', '#a86c45', '#6b4128'], HAIR = ['#1a1a1a', '#5a3318', '#e6c35c', '#c0392b', '#8e44ad', '#2c3e50'];
@@ -649,7 +679,7 @@ window.__vc = { me: me, remotes: remotes };
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 9, busy = false;
+  var BUILD = 11, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
