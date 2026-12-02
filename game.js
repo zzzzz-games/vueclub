@@ -451,7 +451,7 @@ setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
 
 
 /* ---------- moteur audio: ambiance rue/interieur + boucle house synthetique (secours quand aucun DJ ne joue), synchronisee sur l'horloge ---------- */
-var AMB = null, BPM = 124, nextBeat = 0, audioOk = false;
+var stuck = 0, AMB = null, BPM = 124, nextBeat = 0, audioOk = false;
 function ambStart() {
   var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try {
@@ -473,7 +473,7 @@ function ambStart() {
 function unlockAudio() {
   ambStart();
   if (AMB && AMB.ac.state === 'running' && !audioOk) { audioOk = true; var b = $('sndBtn'); if (b) b.classList.add('hidden'); }
-  if (ytReady && playing) { try { if (!muted) yt.unMute(); yt.playVideo(); } catch (e) {} }
+  if (ytReady && playing) { try { if (!muted) yt.unMute(); yt.playVideo(); } catch (e) {} stuck = 0; $('sndBtn').classList.add('hidden'); }
 }
 ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (ev) { addEventListener(ev, unlockAudio, true); });
 function kick(t) { var o = AMB.ac.createOscillator(), g = AMB.ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28); o.connect(g); g.connect(AMB.mlp); o.start(t); o.stop(t + 0.3); }
@@ -492,12 +492,16 @@ function sched() {
   }
 }
 function ambTick() {
-  if (!AMB) return; var ac = AMB.ac, t = ac.currentTime, out = me.y > 1800, dd = Math.hypot(me.x - DJPOS.x, me.y - DJPOS.y);
-  var near = Math.max(0.12, Math.min(1, 1 - (dd - 250) / 2300));
+  if (!AMB) { return; } var ac = AMB.ac, t = ac.currentTime, out = me.y > 1800, dd = Math.hypot(me.x - DJPOS.x, me.y - DJPOS.y);
+  var near = Math.max(0.35, Math.min(1, 1 - (dd - 300) / 2600));
   AMB.lp.frequency.setTargetAtTime(out ? 1400 : 380, t, 0.4); AMB.gn.gain.setTargetAtTime(muted ? 0 : (out ? 0.05 : 0.025), t, 0.4);
   var v = playing || muted ? 0 : (out ? 0.1 : 0.55 * near), fc = out ? 500 : 500 + 9000 * near * near;
   AMB.mg.gain.setTargetAtTime(v, t, 0.3); AMB.mlp.frequency.setTargetAtTime(fc, t, 0.3);
-  if (ytReady && playing) { try { yt.setVolume(Math.round(+$('vol').value * (out ? 0.25 : near))); } catch (e) {} }
+  // detecte un lecteur YouTube bloque par l'autoplay mobile: bouton visible, un toucher = lecture avec son
+  var sb = $('sndBtn');
+  if (ytReady && playing && cur) { var st = -2; try { st = yt.getPlayerState(); } catch (e) {} if (st === 1 || st === 3) { stuck = 0; if (audioOk) sb.classList.add('hidden'); } else if (++stuck > 8) { sb.textContent = '\uD83D\uDD0A Toucher pour activer la musique'; sb.classList.remove('hidden'); } }
+  else { stuck = 0; sb.textContent = '\uD83D\uDD0A Activer le son'; if (audioOk) sb.classList.add('hidden'); }
+  if (ytReady && playing) { try { yt.setVolume(Math.round(+$('vol').value * (out ? 0.4 : near))); } catch (e) {} }
 }
 setInterval(ambTick, 300);
 
@@ -679,7 +683,7 @@ window.__vc = { me: me, remotes: remotes };
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 11, busy = false;
+  var BUILD = 12, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
