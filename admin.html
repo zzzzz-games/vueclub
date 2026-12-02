@@ -34,9 +34,13 @@ async function send(c,a){
 function sendState(){send('state',S)}
 (async function(){
   var k=await ZZAuth.localLoad();
-  if(!k||!k.priv){$('st').innerHTML='<span class="bad">Aucune clé de diffuseur sur cet appareil.</span> Ouvre d\'abord live/direct/setup.html sur cet appareil.';return}
+  var diag='<br><small>Appareil: '+(navigator.userAgent.slice(0,90))+' · stockage '+(window.indexedDB?'disponible':'INDISPONIBLE')+'</small>';
+  function showKey(pub,t){var box='<p>'+t+'</p><textarea id="pk" readonly style="width:100%;height:110px;font-size:11px;background:#15110e;color:#e8dcc8;border:1px solid #5a4a3a;border-radius:8px">'+JSON.stringify(pub)+'</textarea><button id="cpk">Copier la clé publique</button>';return box}
+  function bindCopy(){var c=$('cpk');if(c)c.onclick=function(){var t=$('pk');t.select();try{document.execCommand('copy')}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(t.value).catch(function(){})}}
+  if(!k||!k.priv){$('st').innerHTML='<span class="bad">Aucune clé de diffuseur dans ce navigateur.</span> (La clé créée dans un autre navigateur, onglet privé ou lien ouvert depuis une appli n\'est pas visible ici.)'+diag+'<br><button id="mk">Créer la clé dans CE navigateur</button><div id="pkw"></div>';
+    $('mk').onclick=async function(){try{var pub=await ZZAuth.localCreate();$('pkw').innerHTML=showKey(pub,'Clé créée ici. Envoie ce texte (clé publique, sans danger) pour qu\'elle soit autorisée, puis recharge cette page.');bindCopy()}catch(e){$('pkw').textContent='Impossible de créer la clé dans ce navigateur (navigation privée ?).'}};return}
   var pk=k.pub,ok=(ZZ_KEYS.pubs||[]).some(function(p){return p.x===pk.x&&p.y===pk.y});
-  if(!ok){$('st').innerHTML='<span class="bad">Cette clé n\'est pas autorisée.</span> Les commandes seraient ignorées par le club.';return}
+  if(!ok){$('st').innerHTML='<span class="bad">Cette clé n\'est pas autorisée.</span> Les commandes seraient ignorées par le club. Clé de cet appareil (début x: '+String(pk.x).slice(0,8)+'…)'+diag+showKey(pk,'Clé publique de cet appareil, à envoyer pour autorisation:');bindCopy();return}
   priv=k.priv;$('st').innerHTML='<span class="ok">Clé autorisée.</span> Les commandes sont signées sur cet appareil. <span id="net"></span>';
   var sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{realtime:{params:{eventsPerSecond:10}}});
   ch=sb.channel(ROOM,{config:{broadcast:{self:false}}});
