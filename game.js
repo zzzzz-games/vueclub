@@ -451,6 +451,7 @@ setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
 
 
 /* ---------- moteur audio: ambiance rue/interieur + boucle house synthetique (secours quand aucun DJ ne joue), synchronisee sur l'horloge ---------- */
+var AMBIANCE_ON = false; // false = silence total tant qu'aucun DJ ne joue (synthe + ambiance rue/basses coupes)
 var stuck = 0, AMB = null, BPM = 124, nextBeat = 0, audioOk = false;
 function ambStart() {
   var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -483,7 +484,7 @@ var BASSN = [55, 55, 65.4, 55, 73.4, 55, 65.4, 49];
 function sched() {
   if (!AMB || AMB.ac.state !== 'running') return;
   var ac = AMB.ac, spb = 60 / BPM, nowE = Date.now() / 1000, off = ac.currentTime - nowE;
-  if (playing || muted) { nextBeat = 0; return; }
+  if (!AMBIANCE_ON || playing || muted) { nextBeat = 0; return; }
   if (!nextBeat || nextBeat < nowE - 0.2) nextBeat = Math.ceil(nowE / (spb / 2)) * (spb / 2);
   while (nextBeat < nowE + 0.35) {
     var idx = Math.round(nextBeat / (spb / 2)), t = nextBeat + off, step = ((idx % 16) + 16) % 16;
@@ -494,13 +495,13 @@ function sched() {
 function ambTick() {
   if (!AMB) { return; } var ac = AMB.ac, t = ac.currentTime, out = me.y > 1800, dd = Math.hypot(me.x - DJPOS.x, me.y - DJPOS.y);
   var near = Math.max(0.35, Math.min(1, 1 - (dd - 300) / 2600));
-  AMB.lp.frequency.setTargetAtTime(out ? 1400 : 380, t, 0.4); AMB.gn.gain.setTargetAtTime(muted ? 0 : (out ? 0.05 : 0.025), t, 0.4);
-  var v = playing || muted ? 0 : (out ? 0.1 : 0.55 * near), fc = out ? 500 : 500 + 9000 * near * near;
+  AMB.lp.frequency.setTargetAtTime(out ? 1400 : 380, t, 0.4); AMB.gn.gain.setTargetAtTime(!AMBIANCE_ON || muted ? 0 : (out ? 0.05 : 0.025), t, 0.4);
+  var v = !AMBIANCE_ON || playing || muted ? 0 : (out ? 0.1 : 0.55 * near), fc = out ? 500 : 500 + 9000 * near * near;
   AMB.mg.gain.setTargetAtTime(v, t, 0.3); AMB.mlp.frequency.setTargetAtTime(fc, t, 0.3);
   // detecte un lecteur YouTube bloque par l'autoplay mobile: bouton visible, un toucher = lecture avec son
   var sb = $('sndBtn');
   if (ytReady && playing && cur) { var st = -2; try { st = yt.getPlayerState(); } catch (e) {} if (st === 1 || st === 3) { stuck = 0; if (audioOk) sb.classList.add('hidden'); } else if (++stuck > 8) { sb.textContent = '\uD83D\uDD0A Toucher pour activer la musique'; sb.classList.remove('hidden'); } }
-  else { stuck = 0; sb.textContent = '\uD83D\uDD0A Activer le son'; if (audioOk) sb.classList.add('hidden'); }
+  else { stuck = 0; sb.classList.add('hidden'); }
   if (ytReady && playing) { try { yt.setVolume(Math.round(+$('vol').value * (out ? 0.4 : near))); } catch (e) {} }
 }
 setInterval(ambTick, 300);
@@ -683,7 +684,7 @@ window.__vc = { me: me, remotes: remotes };
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 12, busy = false;
+  var BUILD = 13, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
