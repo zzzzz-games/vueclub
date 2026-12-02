@@ -393,7 +393,7 @@ function join() {
     if (djId && djId !== d && djId !== myId) djStop('Le DJ a quitté les platines.');
     if (d !== djId) djSeenAt = now(); djId = d; var nm = '';
     if (d) { var pr = (st[d] || [])[0]; nm = pr && pr.n ? pr.n : 'DJ'; }
-    $('djName').textContent = d ? '🎧 DJ ' + nm : 'Aucun DJ'; refreshMusicUI();
+    $('djName').textContent = d ? '🎧 DJ ' + nm : 'Aucun DJ'; refreshMusicUI(); autoApply();
     Object.keys(remotes).forEach(function (id) { if (ids.indexOf(id) < 0) delete remotes[id]; });
   });
   ch.on('presence', { event: 'join' }, function (e) {
@@ -450,7 +450,7 @@ var tag = document.createElement('script'); tag.src = 'https://www.youtube.com/i
 window.onYouTubeIframeAPIReady = function () {
   yt = new YT.Player('ytp', { width: 256, height: 200, playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin },
     events: { onReady: function () { ytReady = true; yt.setVolume(+$('vol').value); if (pendingState) { onMusic(pendingState); pendingState = null; } },
-      onStateChange: function (e) { if (e.data === 0 && me.dj) djNext(); if (e.data === 1 && cur && !cur.title) { try { cur.title = yt.getVideoData().title; refreshMusicUI(); if (me.dj) sendMusic(); } catch (x) {} } },
+      onStateChange: function (e) { if (e.data === 0 && autoOn && CLUB.auto.on && !djId && !me.dj) { setTimeout(function () { if (autoOn && CLUB.auto.on && !djId && Date.now() - CLUB.auto.t0 > 5000) { CLUB.auto.t0 = Date.now(); try { yt.seekTo(0, true); yt.playVideo(); } catch (x) {} } }, 3000); } if (e.data === 0 && me.dj) djNext(); if (e.data === 1 && cur && !cur.title) { try { cur.title = yt.getVideoData().title; refreshMusicUI(); if (me.dj) sendMusic(); } catch (x) {} } },
       onError: function () { ytError(); } } });
 };
 window.__yt = function () { return yt; };
@@ -540,7 +540,7 @@ if (DECKS) {
   setInterval(function () { $('djCtlB').classList.toggle('hidden', !me.dj); }, 1000);
 }
 /* ---------- regie (Diffuseur): commandes signees ECDSA, verifiees par chaque client. Sans cle valide: tout est refuse (fail-closed). ---------- */
-var CLUB = { scene: 'auto', screen: '', video: '', vt0: 0 }, admSeen = {}, admLastTs = {}, admBusy = Promise.resolve();
+var CLUB = { scene: 'auto', screen: '', video: '', vt0: 0, auto: { on: false, v: '', t0: 0 } }, admSeen = {}, admLastTs = {}, admBusy = Promise.resolve();
 var CLUB_SCENES = ['auto', 'blackout', 'red', 'amber', 'strobe', 'max'];
 function onAdmin(p) {
   if (!p || typeof p.c !== 'string' || typeof p.s !== 'string' || typeof p.n !== 'string' || typeof p.sig !== 'string' || p.s.length > 1200 || p.n.length > 40 || p.sig.length > 200) return;
@@ -559,6 +559,7 @@ function applyAdmin(c, a) {
   if (c === 'state' || c === 'scene') { if (CLUB_SCENES.indexOf(a.scene) >= 0) CLUB.scene = a.scene; }
   if (c === 'state' || c === 'screen') { if (typeof a.screen === 'string') CLUB.screen = a.screen.slice(0, 40); }
   if (c === 'state' || c === 'video') { var vv = typeof a.v === 'string' ? a.v : (typeof a.video === 'string' ? a.video : null); if (vv !== null && (vv === '' || /^[A-Za-z0-9_-]{11}$/.test(vv)) && vv !== CLUB.video) { CLUB.video = vv; var t0 = +(a.t0 || a.vt0); CLUB.vt0 = isFinite(t0) && t0 > 0 ? Math.min(t0, Date.now()) : Date.now(); svApply(); } }
+  if (c === 'state' || c === 'autodj') { var au = c === 'state' ? a.auto : a; if (au && typeof au === 'object') { var on = !!au.on, av = typeof au.v === 'string' && /^[A-Za-z0-9_-]{11}$/.test(au.v) ? au.v : '', at0 = +au.t0; if (!isFinite(at0) || at0 <= 0) at0 = Date.now(); at0 = Math.min(at0, Date.now()); if (on !== CLUB.auto.on || av !== CLUB.auto.v) { CLUB.auto = { on: on, v: av, t0: at0 }; autoApply(); } } }
   if (c === 'state' || c === 'prices') {
     if (Array.isArray(a.prices)) { var ch2 = false; a.prices.slice(0, DRINKS.length).forEach(function (v, i) { v = +v; if (isFinite(v) && v >= 0 && v <= 999 && DRINKS[i].p !== Math.round(v)) { DRINKS[i].p = Math.round(v); ch2 = true; } }); if (ch2) renderDrinks(); }
   }
@@ -731,6 +732,20 @@ function svPlace() {
   if (vis) { SV.wrap.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + zoom.toFixed(3) + ')'; }
   if (vis !== SV.shown) { SV.shown = vis; SV.wrap.style.display = vis ? 'block' : 'none'; if (SV.ready) { try { vis ? SV.p.playVideo() : SV.p.pauseVideo(); } catch (e) {} } }
 }
+
+/* ---------- auto-DJ (beta, desactive par defaut): la regie envoie la piste en cours, les clients la jouent seulement si aucun DJ humain n'est aux platines ---------- */
+var autoOn = false;
+function autoApply() {
+  var A = CLUB.auto, want = A.on && A.v && !djId && !me.dj;
+  if (!want) { if (autoOn) { autoOn = false; if (!djId) { cur = null; playing = false; if (ytReady) { try { yt.stopVideo(); } catch (e) {} } refreshMusicUI(); } } return; }
+  if (!ytReady) { setTimeout(autoApply, 1000); return; }
+  var off = Math.max(0, (Date.now() - A.t0) / 1000), same = autoOn && cur && cur.vid === A.v;
+  autoOn = true; cur = { vid: A.v, title: 'Auto-DJ' }; playing = true; queue = [];
+  try { if (!same) yt.loadVideoById({ videoId: A.v, startSeconds: off }); else { if (Math.abs(yt.getCurrentTime() - off) > 3) yt.seekTo(off, true); var st = yt.getPlayerState(); if (st !== 1 && st !== 3) yt.playVideo(); } } catch (e) {}
+  if (muted) try { yt.mute(); } catch (e) {}
+  refreshMusicUI();
+}
+setInterval(function () { try { if (CLUB.auto.on) autoApply(); } catch (e) {} }, 15000);
 var beat = 0;
 function draw(t, dt) {
   try { svPlace(); } catch (e) {}
@@ -878,7 +893,7 @@ window.__vc = { club: CLUB, me: me, remotes: remotes, metrics: function () { ret
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 22, busy = false;
+  var BUILD = 23, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
