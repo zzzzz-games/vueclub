@@ -68,3 +68,4 @@ button:active{background:#d9822b33}
 #helpClose{display:none}
 #sndBtn{background:#a82a1f;border:1px solid #d9822b;color:#fff;border-radius:14px;padding:4px 10px;font-size:13px;animation:pulse 1.4s infinite}
 @keyframes pulse{50%{opacity:.6}}
+#feed,#feed *,#prompt{pointer-events:none}
