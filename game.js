@@ -342,26 +342,35 @@ var sb = null, ch = null, online = false, djId = null, lastSent = 0, lastFull = 
 function setNet(ok) { online = ok; var n = $('net'); n.className = 'net ' + (ok ? 'ok' : 'bad'); n.title = ok ? 'Connecté' : 'Reconnexion…'; }
 function net(ev, p) { if (ch && online) { try { ch.send({ type: 'broadcast', event: ev, payload: p }); } catch (e) {} } }
 var known = {}, rejoinT = 0;
+var RATE = { p: [40, 40], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], m: [4, 6], ask: [2, 4], np: [8, 30] }, buckets = {}, netErr = 0, netDrop = 0;
+function allow(ev, id) { // seau a jetons par emetteur et par evenement (anti-flood)
+  var r = RATE[ev]; if (!r) return false; var k = ev + '|' + id, t = Date.now(), b = buckets[k];
+  if (!b) { b = buckets[k] = { n: r[1], t: t }; if (Object.keys(buckets).length > 600) buckets = {}; }
+  b.n = Math.min(r[1], b.n + (t - b.t) / 1000 * r[0]); b.t = t;
+  if (b.n < 1) { netDrop++; return false; } b.n -= 1; return true;
+}
+function on(ev, f) { ch.on('broadcast', { event: ev }, function (m) { try { var p = m && m.payload; if (p !== undefined && p !== null && typeof p !== 'object') return; if (!allow(ev, (p && typeof p.i === 'string' ? p.i.slice(0, 40) : '?'))) return; f(m); } catch (e) { netErr++; } }); }
 function join() {
   if (!window.supabase) { setNet(false); setTimeout(join, 2000); return; }
   if (!sb) sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
   if (ch) { try { sb.removeChannel(ch); } catch (e) {} }
   ch = sb.channel(ROOM, { config: { broadcast: { self: false }, presence: { key: myId } } });
-  ch.on('broadcast', { event: 'p' }, function (m) { onPos(m.payload); });
-  ch.on('broadcast', { event: 'chat' }, function (m) { var p = m.payload; if (!p || blocked[p.i]) return; var t = filt(String(p.t || '').slice(0, 140)); var r = remotes[p.i]; if (r) r.bubble = { t: t, until: now() + 6000 }; logChat(String(p.n || '?').slice(0, 14), t); });
-  ch.on('broadcast', { event: 'em' }, function (m) { var p = m.payload, r = p && remotes[p.i]; if (r && EMOTES.concat(['📸', '💦']).indexOf(p.e) >= 0) r.emote = { e: p.e, until: now() + 3500 }; });
-  ch.on('broadcast', { event: 'drink' }, function () { bartender.shake = 1.4; });
-  ch.on('broadcast', { event: 'fog' }, function () { fogBurst = 1; });
-  ch.on('broadcast', { event: 'rep' }, function (m) { onReport(m.payload); });
-  ch.on('broadcast', { event: 'm' }, function (m) { onMusic(m.payload); });
-  ch.on('broadcast', { event: 'adm' }, function (m) { onAdmin(m.payload); });
-  ch.on('broadcast', { event: 'ask' }, function () { if (me.dj) sendMusic(); });
+  on('p', function (m) { onPos(m.payload); });
+  on('chat', function (m) { var p = m.payload; if (!p || blocked[p.i]) return; var t = filt(String(p.t || '').slice(0, 140)); var r = remotes[p.i]; if (r) r.bubble = { t: t, until: now() + 6000 }; logChat(String(p.n || '?').slice(0, 14), t); });
+  on('em', function (m) { var p = m.payload, r = p && remotes[p.i]; if (r && EMOTES.concat(['📸', '💦']).indexOf(p.e) >= 0) r.emote = { e: p.e, until: now() + 3500 }; });
+  on('drink', function () { bartender.shake = 1.4; });
+  on('fog', function () { fogBurst = 1; });
+  on('rep', function (m) { onReport(m.payload); });
+  on('m', function (m) { onMusic(m.payload); });
+  on('adm', function (m) { onAdmin(m.payload); });
+  on('ask', function () { if (me.dj) sendMusic(); });
   ch.on('presence', { event: 'sync' }, function () {
     var st = ch.presenceState(), ids = Object.keys(st), d = null;
-    ids.forEach(function (k) { (st[k] || []).forEach(function (x) { if (x.dj) d = k; }); });
+    var best = -1; ids.forEach(function (k) { (st[k] || []).forEach(function (x) { if (x.dj) { var v = +x.dj || 1; if (v >= best) { best = v; d = k; } } }); });
+    if (me.dj && d && d !== myId) { me.dj = false; me.x = DJFREE.x; me.y = DJFREE.y; djStop(); track(); feed('Un autre DJ a pris les platines.'); } // conflit: le dernier arrive gagne
     $('count').textContent = ids.length + (ids.length > 1 ? ' en ligne' : ' en ligne');
     if (djId && djId !== d && djId !== myId) djStop('Le DJ a quitté les platines.');
-    djId = d; var nm = '';
+    if (d !== djId) djSeenAt = now(); djId = d; var nm = '';
     if (d) { var pr = (st[d] || [])[0]; nm = pr && pr.n ? pr.n : 'DJ'; }
     $('djName').textContent = d ? '🎧 DJ ' + nm : 'Aucun DJ'; refreshMusicUI();
     Object.keys(remotes).forEach(function (id) { if (ids.indexOf(id) < 0) delete remotes[id]; });
@@ -387,11 +396,16 @@ function join() {
     else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { setNet(false); if (!rejoinT) { joinTries++; var dl = Math.min(15000, 1500 * Math.pow(1.6, joinTries - 1)); rejoinT = setTimeout(function () { rejoinT = 0; join(); }, dl * (0.7 + Math.random() * 0.6)); } }
   });
 }
-function track() { try { ch.track({ n: me.name, dj: !!me.dj }); } catch (e) {} }
+var ghostT = setInterval(function () { var t = now(); Object.keys(remotes).forEach(function (id) { if (t - (remotes[id].last || 0) > 12000) delete remotes[id]; }); var sv = djStale(); if (sv !== lastStale) { lastStale = sv; refreshMusicUI(); } }, 2000); // joueurs fantomes: plus aucun paquet depuis 12 s
+var djSince = 0;
+function track() { try { ch.track({ n: me.name, dj: me.dj ? djSince : 0 }); } catch (e) {} }
+var djSeenAt = 0, lastStale = false;
+function djStale() { if (!djId || djId === myId) return false; var r = remotes[djId]; return now() - (r ? r.last : djSeenAt) > 10000; } // DJ silencieux depuis plus de 10 s: les platines peuvent etre reprises
 function onPos(p) {
-  if (!p || !p.i || p.i === myId || blocked[p.i]) return;
+  if (!p || typeof p.i !== 'string' || !p.i || p.i.length > 40 || p.i === myId || blocked[p.i]) return;
+  var px = +p.x, py = +p.y; if (!isFinite(px) || !isFinite(py) || px < -50 || px > W + 50 || py < -50 || py > H + 50) return;
   var r = remotes[p.i], full = p.n !== undefined;
-  if (!r) { if (!full) return; r = remotes[p.i] = { x: +p.x, y: +p.y, face: +p.f || 0, buf: [], n: '?', c: COLORS[0], q: 0 }; }
+  if (!r) { if (!full || Object.keys(remotes).length >= 120 || !allow('np', 'g')) return; r = remotes[p.i] = { x: +p.x, y: +p.y, face: +p.f || 0, buf: [], n: '?', c: COLORS[0], q: 0 }; }
   var t = now(); r.last = t; r.tf = +p.f || 0;
   if (full) { r.n = String(p.n).slice(0, 14); r.c = COLORS.indexOf(p.c) >= 0 ? p.c : COLORS[0]; r.dance = Math.max(0, Math.min(12, p.d | 0)); r.sit = p.s ? 1 : 0; r.dj = !!p.j; r.drink = String(p.r || '').slice(0, 4); r.q = +p.q || 0; }
   r.buf.push([t, +p.x, +p.y]); if (r.buf.length > 14) r.buf.shift();
@@ -427,17 +441,17 @@ function titleFor(vid, cb) { fetch('https://www.youtube.com/oembed?format=json&u
 function refreshMusicUI() {
   $('djCtl').classList.toggle('hidden', !me.dj);
   $('djBtn').textContent = me.dj ? 'Quitter les platines' : 'Devenir DJ';
-  $('djBtn').disabled = !me.dj && !!djId;
+  $('djBtn').disabled = !me.dj && !!djId && !djStale();
   $('title').textContent = cur ? '🎵 ' + (cur.title || 'Musique en cours') : (djId ? 'Le DJ n\'a pas lancé de musique' : 'Aucune musique');
   $('queue').innerHTML = queue.length ? 'À suivre : ' + queue.map(function (q) { return esc(q.title || q.vid); }).join(' · ') : '';
 }
 function toggleDJ() {
   if (me.dj) { djStop(); me.dj = false; me.x = DJFREE.x; me.y = DJFREE.y; track(); sendPos(true); refreshMusicUI(); feed('Tu as quitté les platines.'); return; }
-  if (djId && djId !== myId) { feed('🎧 Un DJ est déjà aux platines.'); $('musicPanel').classList.remove('hidden'); return; }
-  me.dj = true; me.sit = -1; me.dance = 0; me.x = DJPOS.x; me.y = DJPOS.y; me.face = Math.PI / 2; track(); sendPos(true);
+  if (djId && djId !== myId && !djStale()) { feed('🎧 Un DJ est déjà aux platines.'); $('musicPanel').classList.remove('hidden'); return; }
+  djSince = Date.now(); me.dj = true; me.sit = -1; me.dance = 0; me.x = DJPOS.x; me.y = DJPOS.y; me.face = Math.PI / 2; track(); sendPos(true);
   $('musicPanel').classList.remove('hidden'); refreshMusicUI(); feed('🎧 Tu es aux platines. Ajoute un lien YouTube.');
 }
-$('djBtn').onclick = function () { if (me.dj) toggleDJ(); else if (djId) feed('🎧 Un DJ est déjà aux platines.'); else toggleDJ(); };
+$('djBtn').onclick = function () { if (me.dj) toggleDJ(); else if (djId && !djStale()) feed('🎧 Un DJ est déjà aux platines.'); else toggleDJ(); };
 function djStop(msg) { cur = null; queue = []; playing = false; if (ytReady) { try { yt.stopVideo(); } catch (e) {} } if (me.dj) sendMusic(); if (msg) feed(msg); refreshMusicUI(); }
 function djPlay(item) { cur = item; playing = true; $('ytErr').textContent = ''; if (ytReady) { try { yt.loadVideoById({ videoId: cur.vid, startSeconds: 0 }); } catch (e) {} } sendMusic(); refreshMusicUI(); }
 function djNext() { if (queue.length) djPlay(queue.shift()); else { cur = null; playing = false; try { yt.stopVideo(); } catch (e) {} sendMusic(); refreshMusicUI(); } }
@@ -457,7 +471,6 @@ function sendMusic() {
 }
 function onMusic(p) {
   if (me.dj || !p || !djId || p.i !== djId) return; // seul le DJ affiche dans la presence peut piloter la musique
-  var tn = now(); if (tn - (onMusic.last || 0) < 400) return; onMusic.last = tn; // anti-flood
   if (!ytReady) { pendingState = p; return; }
   var vid = typeof p.v === 'string' && /^[A-Za-z0-9_-]{11}$/.test(p.v) ? p.v : null;
   queue = Array.isArray(p.q) ? p.q.slice(0, 8).map(function (q) { return { vid: String(q.vid || '').slice(0, 11), title: String(q.title || '').slice(0, 100) }; }) : [];
@@ -732,7 +745,7 @@ function startGame() {
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
-window.__vc = { me: me, remotes: remotes };
+window.__vc = { me: me, remotes: remotes, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale() }; } };
 /* ---------- gestionnaire central des fenetres: un seul ouvert, bouton X, Echap, clic hors fenetre ---------- */
 (function () {
   var IDS = ['emoPanel', 'drinkPanel', 'chatPanel', 'musicPanel', 'help', 'pmenu'], stack = [];
@@ -762,7 +775,7 @@ window.__vc = { me: me, remotes: remotes };
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 15, busy = false;
+  var BUILD = 16, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
