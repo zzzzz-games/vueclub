@@ -1,7 +1,9 @@
 /* VueClub - world definition: geometry, zones, furniture, seats, interactables */
-var W = 2600, H = 1800;
+var W = 2600, H = 2400;
 var WALLS = [
-  [0,0,W,40],[0,H-40,W,40],[0,0,40,H],[W-40,0,40,H],
+  [0,0,W,40],[0,0,40,1800],[W-40,0,40,1800],
+  // facade (door gap x 1200-1400) + outdoor limits
+  [0,1760,1200,100],[1400,1760,1200,100],[0,H-40,W,40],[0,1800,40,H-1800],[W-40,1800,40,H-1800],
   // bar
   [40,340,680,40],[720,40,40,340],
   // dj booth + speakers
@@ -22,11 +24,11 @@ var WALLS = [
   [1100,1500,60,60],[1440,1500,60,60]
 ];
 var SOFAS = [
-  {x:1960,y:70,w:200,h:60,ang:0,col:'#1e3a34'},{x:2260,y:70,w:200,h:60,ang:0,col:'#3f2e18'},
-  {x:2480,y:200,w:50,h:200,ang:1,col:'#1f2e3f'},{x:1960,y:510,w:200,h:60,ang:0,col:'#1e3a34'},
-  {x:80,y:1560,w:200,h:60,ang:0,col:'#1f2e3f'},{x:80,y:1200,w:60,h:200,ang:1,col:'#3f2e18'},
-  {x:350,y:1200,w:200,h:60,ang:0,col:'#1e3a34'},{x:900,y:1620,w:200,h:60,ang:0,col:'#3f2e18'},
-  {x:1500,y:1620,w:200,h:60,ang:0,col:'#1f2e3f'}
+  {x:1960,y:70,w:200,h:60,ang:0,col:'#151515'},{x:2260,y:70,w:200,h:60,ang:0,col:'#1b1512'},
+  {x:2480,y:200,w:50,h:200,ang:1,col:'#121416'},{x:1960,y:510,w:200,h:60,ang:0,col:'#151515'},
+  {x:80,y:1560,w:200,h:60,ang:0,col:'#121416'},{x:80,y:1200,w:60,h:200,ang:1,col:'#1b1512'},
+  {x:350,y:1200,w:200,h:60,ang:0,col:'#151515'},{x:900,y:1620,w:200,h:60,ang:0,col:'#1b1512'},
+  {x:1500,y:1620,w:200,h:60,ang:0,col:'#121416'}
 ];
 var SEATS = [];
 SOFAS.forEach(function(s){
@@ -50,7 +52,7 @@ var BAR = {x:40,y:340,w:680,h:40};
 var DJPOS = {x:1300,y:140};
 var DJFREE = {x:1300,y:270};
 var BALL = {x:1300,y:760};
-var SPAWN = {x:1300,y:1480};
+var SPAWN = {x:1300,y:1680};
 var PLANTS = [[120,430],[1000,420],[1620,1100],[860,1100],[1840,700],[1840,1100],[2520,1130],[120,1100],[800,1700],[1750,1700]];
 var TABLES = [[260,1440,60],[550,1610,50],[1130,1530,30],[1470,1530,30],[2055,235,0],[2310,350,0]];
 var INTER = [
@@ -75,6 +77,6 @@ var QUIZ = [
   {q:'De quelle couleur brille un néon rose ?',a:['Rose','Magenta','Marron','Vert pomme'],n:2,h:'Indice : regarde les néons autour de toi.'},
   {q:'Quelle musique passe dans une boîte de nuit ?',a:['De la musique à danser','De la house','De la techno','Le bruit des tondeuses'],n:3,h:'Indice : on y danse toute la nuit.'}
 ];
-var BOUNCER = {x:1300,y:1560};
+var BOUNCER = {x:1300,y:1910};
 var EMOTES = ['😂','😍','🔥','👏','🎉','😎','❤️','👋','🤘','😴','🥳','🙌'];
 var COLORS = ['#ff2fd6','#00d0ff','#b026ff','#ff3b5c','#2dff7a','#ffd32a','#ff8a2a','#ffffff'];
