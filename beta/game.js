@@ -234,6 +234,7 @@ $('helpClose').onclick = function () { $('help').classList.add('hidden'); };
 $('actBtn').onclick = interact;
 $('musicBtn').onclick = function () { $('musicPanel').classList.toggle('hidden'); };
 $('chatBtn').onclick = function () { openChat($('chatPanel').classList.contains('hidden')); };
+$('scrBtn').onclick = function () { if (me.dj || me.q) return; me.x = 1300; me.y = 262; me.face = -Math.PI / 2; me.sit = -1; sendPos(true); };
 $('fxBtn').onclick = function () { fx = fx ? 0 : 1; $('fxBtn').style.opacity = fx ? 1 : 0.5; };
 function openChat(open) { var p = $('chatPanel'); if (open) { p.classList.remove('hidden'); setTimeout(function () { $('chatIn').focus(); }, 30); } else { p.classList.add('hidden'); $('chatIn').blur(); } }
 function cycleDance() {
@@ -782,7 +783,8 @@ function draw(t, dt) {
   // mirror ball (pixel)
   ctx.save(); ctx.translate(BALL.x, BALL.y); ctx.fillStyle = '#9aa'; ctx.fillRect(-20, -20, 40, 40); ctx.fillStyle = '#cdd'; for (var m = -2; m <= 1; m++) for (var m2 = -2; m2 <= 1; m2++) if ((m + m2) % 2 === 0) ctx.fillRect(m * 10, m2 * 10, 10, 10);
   ctx.fillStyle = '#fff'; ctx.fillRect(-12 + Math.round(Math.sin(ts * 3) * 6), -12, 8, 8); ctx.restore();
-  if (CLUB.screen) { ctx.globalAlpha = 1; ctx.fillStyle = '#050505'; ctx.fillRect(1100, 72, 400, 76); ctx.fillStyle = '#e8c27a'; ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center'; ctx.fillText(CLUB.screen, 1300, 120, 380); ctx.textAlign = 'start'; }
+  if (!CLUB.video) { ctx.globalAlpha = 1; ctx.fillStyle = '#060404'; ctx.fillRect(1090, 44, 420, 110); ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 4; ctx.strokeRect(1092, 46, 416, 106); ctx.textAlign = 'center'; ctx.fillStyle = '#e8c27a'; ctx.font = 'bold 22px Arial'; ctx.fillText('ÉCRAN GÉANT', 1300, 84, 380); ctx.font = '15px Arial'; ctx.fillStyle = '#b79a6a'; ctx.fillText(CLUB.screen || 'Aucune vidéo pour le moment', 1300, 112, 380); ctx.fillText(CLUB.screen ? '' : 'La régie peut en lancer une', 1300, 134, 380); ctx.textAlign = 'start'; }
+  else if (CLUB.screen) { ctx.globalAlpha = 1; ctx.fillStyle = '#050505'; ctx.fillRect(1100, 72, 400, 76); ctx.fillStyle = '#e8c27a'; ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center'; ctx.fillText(CLUB.screen, 1300, 120, 380); ctx.textAlign = 'start'; }
   var nf = fx ? 12 : 6; for (var f = 0; f < nf; f++) { var fxp = ((ts * (8 + f * 3) + f * 420) % (W + 600)) - 300, fyp = 200 + ((f * 337) % (H - 400)) + Math.sin(ts * 0.2 + f) * 60; ctx.globalAlpha = 0.09 + (fogBurst > 0 && f % 2 ? fogBurst * 0.15 : 0); ctx.drawImage(sprites.fog, fxp - 260, fyp - 200, 520, 400); }
   if (fogBurst > 0) { ctx.globalAlpha = Math.min(0.5, fogBurst * 0.5); ctx.drawImage(sprites.fog, 1100, 150, 700, 600); fogBurst -= dt * 0.15; }
   ctx.globalAlpha = 1;
@@ -848,7 +850,7 @@ function loop(t) {
     var mx = r.x - ox, my = r.y - oy; if (Math.hypot(mx, my) > 0.4) r.face = Math.atan2(my, mx); else r.face = r.tf;
   });
   var k2 = 1 - Math.pow(0.002, dt); cam.x += (me.x - cam.x) * k2; cam.y += (me.y - (me.q ? 230 : 0) - cam.y) * k2;
-  var hw = vw / 2 / zoom, hh = vh / 2 / zoom; cam.x = Math.max(hw, Math.min(W - hw, cam.x)); cam.y = Math.max(hh, Math.min(H - hh, cam.y));
+  var hw = vw / 2 / zoom, hh = vh / 2 / zoom; cam.x = Math.max(hw, Math.min(W - hw, cam.x)); cam.y = Math.max(hh - 110, Math.min(H - hh, cam.y));
   var it = findInter(), pr = $('prompt'), ab = $('actBtn');
   if (it) { pr.textContent = coarse ? it.label.replace(' (E)', '') : it.label; pr.classList.remove('hidden'); ab.classList.remove('hidden'); } else { pr.classList.add('hidden'); ab.classList.add('hidden'); }
   draw(t, dt);
@@ -893,7 +895,7 @@ window.__vc = { club: CLUB, me: me, remotes: remotes, metrics: function () { ret
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 23, busy = false;
+  var BUILD = 24, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
