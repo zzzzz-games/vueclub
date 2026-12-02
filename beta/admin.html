@@ -14,7 +14,7 @@ button.on{background:#7a1f16;border-color:#c0392b}input{background:#15110e;color
 <div id="ctl" style="display:none">
 <h2>Lumières</h2><div id="scenes"></div>
 <h2>Écran géant (texte)</h2><input id="scr" maxlength="40" placeholder="ex. SOIRÉE VUclub"><button id="scrB">Afficher</button><button id="scrC">Effacer</button>
-<h2>Écran géant (vidéo YouTube, muette)</h2><input id="vid" placeholder="Lien YouTube"><button id="vidB">Lancer</button><button id="vidC">Arrêter</button>
+<h2>Écran géant (vidéo YouTube, muette)</h2><input id="vid" placeholder="Lien YouTube"><button id="vidB">Lancer</button><button id="vidT" style="background:#ffd400;color:#111">▶ Tester (mire, marche toujours)</button><button id="vidY">Test YouTube</button><button id="vidC">Arrêter</button>
 <h2>Direct depuis ton PC (écran + son)</h2>
 <p style="font-size:13px;color:#bbb;margin:0 0 6px">1) Sur ton PC, ouvre la page diffuseur du direct et partage ton écran ou ton mix. 2) Ici, clique « Montrer le direct dans le club » : les joueurs voient le direct dans la bande du haut. Gratuit (WebRTC + Supabase). Limite : chaque spectateur reçoit un flux depuis ton PC, donc la capacité dépend de ta connexion montante (non mesurée ici).</p>
 <a style="color:#12c8b8;font-size:14px" href="https://zzzzz-games.github.io/live/direct/host/" target="_blank" rel="noopener noreferrer">Ouvrir la page diffuseur (PC)</a><br>
@@ -28,7 +28,7 @@ button.on{background:#7a1f16;border-color:#c0392b}input{background:#15110e;color
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
-<script src="auth.js?v=28"></script><script src="world.js?v=28"></script>
+<script src="auth.js?v=29"></script><script src="world.js?v=29"></script>
 <script>
 var SUPA_URL='https://yascqopdkfglhslbnbmw.supabase.co',SUPA_KEY='sb_publishable_m2IiCyaE3hcW77y4ZNZOew_OwkZESAI';
 var ROOM='vueclub-beta-v1';try{var rq=new URLSearchParams(location.search).get('room');if(rq&&/^[a-z0-9]{3,12}$/.test(rq))ROOM='vueclub-t-'+rq;}catch(e){}
@@ -62,6 +62,8 @@ function sendState(){send('state',S)}
   $('scrB').onclick=function(){S.screen=$('scr').value.slice(0,40);send('screen',{screen:S.screen});log('Écran: '+S.screen)};
   $('scrC').onclick=function(){S.screen='';$('scr').value='';send('screen',{screen:''});log('Écran effacé')};
   $('vidB').onclick=function(){var v=($('vid').value||'').trim(),m=v.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/)||(/^[A-Za-z0-9_-]{11}$/.test(v)?[0,v]:null);if(!m){log('Lien invalide');return}S.video=m[1];S.vt0=Date.now();send('video',{v:S.video,t0:S.vt0});log('Vidéo lancée')};
+  $('vidT').onclick=function(){S.video='testpattern';S.vt0=Date.now();send('video',{v:S.video,t0:S.vt0});log('Mire de test lancée : elle doit apparaître en haut du club en quelques secondes')};
+  $('vidY').onclick=function(){S.video='jNQXAC9IVRw';S.vt0=Date.now();send('video',{v:S.video,t0:S.vt0});log('Vidéo YouTube d\'essai lancée')};
   $('vidC').onclick=function(){S.video='';S.vt0=0;send('video',{v:'',t0:0});log('Vidéo arrêtée')};
   $('stOn').onclick=function(){S.stream={on:true};send('stream',S.stream);log('Direct affiché dans le club')};
   $('stOff').onclick=function(){S.stream={on:false};send('stream',S.stream);log('Direct caché')};
