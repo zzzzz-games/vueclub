@@ -54,6 +54,7 @@ function bouncerTick() {
   var l = queueList(), slot = 0; for (var i = 0; i < l.length; i++) if (l[i].id === myId) slot = i;
   var p = slotPos(slot); me.x = p.x; me.y = p.y; me.face = -Math.PI / 2;
   if (slot > 0) { quiz = null; bBusy = false; $('bq').textContent = 'File d\'attente : ' + slot + ' personne' + (slot > 1 ? 's' : '') + ' devant toi. Le videur s\'occupe d\'eux.'; $('ba').innerHTML = ''; return; }
+  if (!window.QUIZ_ON) { if (!bBusy) { bBusy = true; $('bq').textContent = 'Bonsoir. Entre, bonne soirée.'; $('ba').innerHTML = ''; setTimeout(passDoor, 1100); } return; }
   if (!quiz && !bBusy) { quiz = shuffle(QUIZ.slice()).slice(0, 2); qi = 0; askQ(); }
 }
 function askQ() {
@@ -648,7 +649,7 @@ window.__vc = { me: me, remotes: remotes };
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 8, busy = false;
+  var BUILD = 9, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
