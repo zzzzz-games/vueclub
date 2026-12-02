@@ -15,6 +15,7 @@ button.on{background:#7a1f16;border-color:#c0392b}input{background:#15110e;color
 <h2>Lumières</h2><div id="scenes"></div>
 <h2>Écran géant (texte)</h2><input id="scr" maxlength="40" placeholder="ex. SOIRÉE VUECLUB"><button id="scrB">Afficher</button><button id="scrC">Effacer</button>
 <h2>Écran géant (vidéo YouTube, muette)</h2><input id="vid" placeholder="Lien YouTube"><button id="vidB">Lancer</button><button id="vidC">Arrêter</button>
+<h2>Bandeau défilant (tout en haut)</h2><input id="mqt" maxlength="140" placeholder="Texte qui défile"><button id="mqB">Appliquer</button>
 <h2>Annonce à tout le club</h2><input id="ban" maxlength="100" placeholder="Message"><button id="banB">Envoyer</button>
 <h2>Prix du bar (⚡)</h2><div id="prices"></div><button id="prB">Appliquer les prix</button>
 <h2>Auto-DJ (garder cette page ouverte)</h2><textarea id="apl" placeholder="Un lien YouTube par ligne" style="width:100%;height:90px;background:#15110e;color:#e8dcc8;border:1px solid #5a4a3a;border-radius:8px;box-sizing:border-box"></textarea><button id="aOn">Démarrer l'auto-DJ</button><button id="aOff">Arrêter l'auto-DJ</button><div id="apv" style="width:2px;height:2px;overflow:hidden;opacity:0"></div>
@@ -23,11 +24,11 @@ button.on{background:#7a1f16;border-color:#c0392b}input{background:#15110e;color
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
-<script src="auth.js?v=25"></script><script src="world.js?v=25"></script>
+<script src="auth.js?v=26"></script><script src="world.js?v=26"></script>
 <script>
 var SUPA_URL='https://yascqopdkfglhslbnbmw.supabase.co',SUPA_KEY='sb_publishable_m2IiCyaE3hcW77y4ZNZOew_OwkZESAI';
 var ROOM='vueclub-beta-v1';try{var rq=new URLSearchParams(location.search).get('room');if(rq&&/^[a-z0-9]{3,12}$/.test(rq))ROOM='vueclub-t-'+rq;}catch(e){}
-var $=function(i){return document.getElementById(i)},priv=null,ch=null,lastTs=0,S={scene:'auto',screen:'',video:'',vt0:0,auto:{on:false,v:'',t0:0},prices:DRINKS.map(function(d){return d.p}),banner:''};
+var $=function(i){return document.getElementById(i)},priv=null,ch=null,lastTs=0,S={marquee:'',scene:'auto',screen:'',video:'',vt0:0,auto:{on:false,v:'',t0:0},prices:DRINKS.map(function(d){return d.p}),banner:''};
 var SC=[['auto','Auto'],['blackout','Noir'],['red','Rouge'],['amber','Ambre'],['strobe','Stroboscope'],['max','Plein feu']];
 function log(t){$('log').textContent=t}
 async function send(c,a){
@@ -58,6 +59,7 @@ function sendState(){send('state',S)}
   $('scrC').onclick=function(){S.screen='';$('scr').value='';send('screen',{screen:''});log('Écran effacé')};
   $('vidB').onclick=function(){var v=($('vid').value||'').trim(),m=v.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/)||(/^[A-Za-z0-9_-]{11}$/.test(v)?[0,v]:null);if(!m){log('Lien invalide');return}S.video=m[1];S.vt0=Date.now();send('video',{v:S.video,t0:S.vt0});log('Vidéo lancée')};
   $('vidC').onclick=function(){S.video='';S.vt0=0;send('video',{v:'',t0:0});log('Vidéo arrêtée')};
+  $('mqB').onclick=function(){S.marquee=$('mqt').value.trim().slice(0,140);send('marquee',{m:S.marquee});log('Bandeau mis à jour')};
   $('banB').onclick=function(){var t=$('ban').value.trim().slice(0,100);if(!t)return;S.banner=t;send('banner',{banner:t});log('Annonce envoyée');$('ban').value=''};
   DRINKS.forEach(function(d,i){var r=document.createElement('div');r.className='pr';r.innerHTML='<span style="width:150px">'+d.e+' '+d.n+'</span><input type="number" min="0" max="999" value="'+d.p+'" id="p'+i+'">';$('prices').appendChild(r)});
   $('prB').onclick=function(){S.prices=DRINKS.map(function(d,i){return Math.max(0,Math.min(999,+$('p'+i).value||0))});send('prices',{prices:S.prices});log('Prix appliqués')};
