@@ -645,4 +645,23 @@ window.__vc = { me: me, remotes: remotes };
   window.__closeAll = function () { IDS.forEach(closeP); };
 })();
 
+
+/* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
+(function () {
+  var BUILD = 8, busy = false;
+  function toast() {
+    var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
+    d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
+  }
+  function check() {
+    if (busy) return;
+    try {
+      fetch('index.html?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+        var m = /game\.js\?v=(\d+)/.exec(t); if (m && +m[1] > BUILD) { busy = true; toast(); setTimeout(function () { location.replace(location.pathname + '?r=' + m[1] + location.hash); }, 1500); }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  setTimeout(check, 3000); setInterval(check, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+})();
 })();
