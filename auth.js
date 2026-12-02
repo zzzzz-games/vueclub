@@ -1,5 +1,5 @@
 // VueClub: verification des commandes de la regie (ECDSA P-256). Cles PUBLIQUES seulement. Meme schema que ZZAuth de /live/direct.
-var ZZ_KEYS = { pubs: [ {"crv":"P-256","ext":true,"key_ops":["verify"],"kty":"EC","x":"NPLLspW_jPSAoXGWUn7_O5MXcz-WQEpqYxMGCMsOF9g","y":"VuCv7bNTTKMTS90a7-mGIDYwSqrlznUcTYI6NBJfn3I"}, {"crv":"P-256","ext":true,"key_ops":["verify"],"kty":"EC","x":"IdoiEfxDzTq15PyfRGgcnKw7K-2J6Fr8pycBJPG_QJ4","y":"3-hYv8eb1eEVQS0ePmNG8lArIFikHSL-pFHTYETfDeI"} ] };
+var ZZ_KEYS = { pubs: [ {"crv":"P-256","ext":true,"key_ops":["verify"],"kty":"EC","x":"NPLLspW_jPSAoXGWUn7_O5MXcz-WQEpqYxMGCMsOF9g","y":"VuCv7bNTTKMTS90a7-mGIDYwSqrlznUcTYI6NBJfn3I"}, {"crv":"P-256","ext":true,"key_ops":["verify"],"kty":"EC","x":"IdoiEfxDzTq15PyfRGgcnKw7K-2J6Fr8pycBJPG_QJ4","y":"3-hYv8eb1eEVQS0ePmNG8lArIFikHSL-pFHTYETfDeI"}, {"crv":"P-256","ext":true,"key_ops":["verify"],"kty":"EC","x":"OPG5mjTJXfMlK-hAfTti2707xOn7Q39C0EoV6Qwgklw","y":"vWc5iLhO-2kRoXI7awmd2DgltkbbH-_8ueGmiuvrl1U"} ] };
 var ZZAuth = (function () {
   var enc = new TextEncoder();
   function b64(buf) { var a = new Uint8Array(buf), s = ""; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
