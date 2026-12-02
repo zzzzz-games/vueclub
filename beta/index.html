@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>VUclub</title>
 <meta name="theme-color" content="#040705">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 </head><body>
 <canvas id="cv"></canvas><canvas id="cv2"></canvas>
 
@@ -19,6 +20,13 @@
     <button id="enter" class="big">Entrer dans le club</button>
     <p class="hint">PC : ZQSD / WASD · Mobile : glisse le doigt en bas de l'écran · E pour agir</p>
     <p id="menuStatus" class="hint"></p>
+    <button id="credBtn" class="small" onclick="var c=document.getElementById('credits');c.classList.toggle('hidden')">Crédits / inspirations</button>
+    <div id="credits" class="hidden hint" style="text-align:left;margin-top:10px;max-height:34vh;overflow:auto">
+      <b>VUclub, version pixel (bêta 31)</b><br>
+      Tous les graphismes sont dessinés par le code du jeu (tuiles, meubles, personnages, lumières, police 5x7) : aucun asset de tiers n'est copié ou réutilisé. Aucun pack téléchargé, donc aucune licence à reprendre.<br><br>
+      Inspirations (ambiance uniquement, rien de copié) : GTA 1/2 et Hotline Miami (vue de dessus), Jet Set Radio Future (jaune, vert, turquoise, graffitis), textures DOS de Doom et Duke Nukem 3D (béton, rouille, grillage), mise en page événementielle de Resident Advisor.<br><br>
+      Police des titres : Press Start 2P (Google Fonts, licence SIL OFL 1.1). Temps réel : Supabase. Vidéo : lecteur YouTube.
+    </div>
   </div>
 </div>
 
@@ -71,8 +79,9 @@
   <div id="pmenu" class="panel hidden"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="auth.js?v=30"></script>
-<script src="world.js?v=30"></script>
-<script src="wm.js?v=30"></script>
-<script src="game.js?v=30"></script>
+<script src="auth.js?v=31"></script>
+<script src="world.js?v=31"></script>
+<script src="wm.js?v=31"></script>
+<script src="pix.js?v=31"></script>
+<script src="game.js?v=31"></script>
 </body></html>
