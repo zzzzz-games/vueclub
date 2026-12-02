@@ -3,15 +3,16 @@
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>VueClub</title>
+<title>VUclub</title>
 <meta name="theme-color" content="#040705">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=28">
 </head><body>
 <canvas id="cv"></canvas><canvas id="cv2"></canvas>
 
 <div id="menu">
   <div class="card">
-    <h1>VUE<span>CLUB</span></h1>
+    <svg id="logo" viewBox="0 0 120 84" width="120" height="84" aria-label="VUclub"><defs><radialGradient id="lg" cx="50%" cy="100%" r="90%"><stop offset="0" stop-color="#16243a"/><stop offset="1" stop-color="#05070b"/></radialGradient><filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect x="2" y="2" width="116" height="80" rx="10" fill="url(#lg)" stroke="#333" stroke-width="2"/><g filter="url(#gl)" stroke="#4aa8ff" stroke-width="2" stroke-linecap="round"><path d="M18 52 A44 44 0 0 1 102 52" fill="none" stroke-width="1.5" opacity=".9"/><path d="M22 46 l-3 -2 M33 31 l-2 -3 M47 22 l-1 -3 M60 19 v-4 M73 22 l1 -3 M87 31 l2 -3 M98 46 l3 -2"/></g><path d="M80 24 A44 44 0 0 1 102 52" fill="none" stroke="#e23b3b" stroke-width="3" stroke-linecap="round" opacity=".9"/><line x1="60" y1="70" x2="78" y2="30" stroke="#ff3b3b" stroke-width="2.2" stroke-linecap="round"/><circle cx="60" cy="70" r="4" fill="#111" stroke="#555"/><text x="60" y="64" fill="#4aa8ff" font-family="Arial" font-size="9" font-weight="700" text-anchor="middle" opacity=".0">VU</text><text x="12" y="76" fill="#4aa8ff" font-family="Arial" font-size="8" font-weight="700" filter="url(#gl)">VU</text><text x="108" y="76" fill="#4aa8ff" font-family="Arial" font-size="7" text-anchor="end" opacity=".8">dB</text></svg>
+    <h1>VU<span>club</span></h1>
     <p class="sub">La boîte de nuit virtuelle. Entre, danse, discute.</p>
     <input id="nick" maxlength="14" placeholder="Ton pseudo" autocomplete="off">
     <div id="swatches"></div>
@@ -55,13 +56,23 @@
   </div>
   <div id="help" class="panel hidden">
     <b>Commandes</b>
-    <ul><li>ZQSD / WASD / flèches : bouger</li><li>E : interagir (bar, DJ, canapés, photomaton…)</li><li>Entrée : écrire dans le chat</li><li>G : danser (change de style)</li><li>H : emotes</li><li>Clique un joueur : bloquer / signaler</li><li>Mobile : pose le doigt en bas de l'écran et glisse pour te déplacer, bouton Agir à droite</li></ul>
+    <ul><li>ZQSD / WASD / flèches : bouger</li><li>E : interagir (bar, DJ, canapés, photomaton, flyers, dealer fictif…)</li><li>Entrée : écrire dans le chat</li><li>G : danser (change de style)</li><li>H : emotes</li><li>Clique un joueur : bloquer / signaler</li><li>Mobile : pose le doigt en bas de l'écran et glisse pour te déplacer, bouton Agir à droite</li></ul>
     <button id="helpClose" class="small">Fermer</button>
   </div>
+  <div id="flyerPanel" class="panel hidden">
+    <b>🎟️ Mur de flyers</b>
+    <div class="fls"><div class="fl f1"><i>VU</i><span>club night</span></div><div class="fl f2"><i>NIGHT</i><span>samedi · 23h</span></div><div class="fl f3"><i>LIVE</i><span>direct sur l'écran</span></div></div>
+    <p class="note">Flyers originaux de VUclub. Pour s'inspirer de vrais flyers (droits chez leurs auteurs, rien n'est copié ici) :</p>
+    <a href="https://archive.org/search?query=rave+flyers" target="_blank" rel="noopener noreferrer">Archive.org : flyers rave</a>
+    <a href="https://www.classictrax.co.uk/classic-rave-flyers" target="_blank" rel="noopener noreferrer">Classic Trax : flyers</a>
+    <a href="https://fr.ra.co/clubs/248763" target="_blank" rel="noopener noreferrer">Resident Advisor : club</a>
+  </div>
+  <div id="dealPanel" class="panel hidden"></div>
   <div id="pmenu" class="panel hidden"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="auth.js?v=26"></script>
-<script src="world.js?v=26"></script>
-<script src="game.js?v=26"></script>
+<script src="auth.js?v=28"></script>
+<script src="world.js?v=28"></script>
+<script src="wm.js?v=28"></script>
+<script src="game.js?v=28"></script>
 </body></html>
