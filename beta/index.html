@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>VueClub</title>
+<meta name="theme-color" content="#040705">
+<link rel="stylesheet" href="style.css?v=21">
+</head><body>
+<canvas id="cv"></canvas><canvas id="cv2"></canvas>
+
+<div id="menu">
+  <div class="card">
+    <h1>VUE<span>CLUB</span></h1>
+    <p class="sub">La boîte de nuit virtuelle. Entre, danse, discute.</p>
+    <input id="nick" maxlength="14" placeholder="Ton pseudo" autocomplete="off">
+    <div id="swatches"></div>
+    <button id="enter" class="big">Entrer dans le club</button>
+    <p class="hint">PC : ZQSD / WASD · Mobile : glisse le doigt en bas de l'écran · E pour agir</p>
+    <p id="menuStatus" class="hint"></p>
+  </div>
+</div>
+
+<div id="bouncer" class="hidden"><div class="card"><div class="bface">🕶️</div><p id="bq" class="bq"></p><div id="ba"></div></div></div>
+<div id="hud" class="hidden">
+  <div id="top"><span id="count">0 dans le club</span><span id="coins">⚡ 100</span><span id="net" class="net">●</span><button id="sndBtn" class="hidden" title="Activer le son">🔊 Activer le son</button><button id="fxBtn" title="Effets">FX</button></div>
+  <div id="feed"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="actBtn" class="hidden">✋ Agir</button>
+    <button id="danceBtn">💃 Danser</button>
+    <button id="emoBtn">😎 Emotes</button>
+    <button id="chatBtn">💬 Chat</button>
+    <button id="musicBtn">🎧 Musique</button>
+    <button id="helpBtn">⌨️ Commandes</button>
+  </div>
+  <div id="emoPanel" class="panel hidden"></div>
+  <div id="drinkPanel" class="panel hidden"></div>
+  <div id="chatPanel" class="panel hidden">
+    <div id="chatLog"></div>
+    <form id="chatForm"><input id="chatIn" maxlength="140" placeholder="Écris un message…" autocomplete="off"><button>Envoyer</button></form>
+  </div>
+  <div id="musicPanel" class="panel hidden">
+    <div class="row"><b id="djName">Aucun DJ</b><button id="djBtn" class="small">Devenir DJ</button></div>
+    <div id="ytwrap"><div id="ytp"></div></div>
+    <div id="title">Aucune musique</div>
+    <div id="djCtl" class="hidden">
+      <form id="ytForm"><input id="ytIn" placeholder="Lien YouTube" autocomplete="off"><button>Ajouter</button></form>
+      <div class="row"><button id="pp">⏯</button><button id="nx">⏭</button></div>
+    </div>
+    <div class="row"><span>🔊</span><input id="vol" type="range" min="0" max="100" value="70"><button id="mute" class="small">Muet</button></div>
+    <div id="queue"></div>
+    <div id="ytErr" class="err"></div>
+  </div>
+  <div id="help" class="panel hidden">
+    <b>Commandes</b>
+    <ul><li>ZQSD / WASD / flèches : bouger</li><li>E : interagir (bar, DJ, canapés, photomaton…)</li><li>Entrée : écrire dans le chat</li><li>G : danser (change de style)</li><li>H : emotes</li><li>Clique un joueur : bloquer / signaler</li><li>Mobile : pose le doigt en bas de l'écran et glisse pour te déplacer, bouton Agir à droite</li></ul>
+    <button id="helpClose" class="small">Fermer</button>
+  </div>
+  <div id="pmenu" class="panel hidden"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js?v=21"></script>
+<script src="world.js?v=21"></script>
+<script src="game.js?v=21"></script>
+</body></html>
