@@ -795,35 +795,18 @@ function draw(t, dt) {
   ctx.setTransform(K, 0, 0, K, cvOx - camR.x * K, cvOy - camR.y * K);
   var hw = cvOx / K + 8, hh = cvOy / K + 8, vx0 = camR.x - hw, vy0 = camR.y - hh, vx1 = camR.x + hw, vy1 = camR.y + hh;
   ctx.drawImage(staticCv, 0, 0, W, H);
-  var T = 80;
-  for (var c = 0; c < 10; c++) for (var r = 0; r < 8; r++) {
-    var tx = DANCE.x + c * T, ty = DANCE.y + 10 + r * T; if (tx > vx1 || tx + T < vx0 || ty > vy1 || ty + T < vy0) continue;
-    var hue = [50, 95, 175, 325, 270][(c + r * 2 + Math.floor(ts * 2)) % 5], a = (0.08 + 0.24 * (0.5 + 0.5 * Math.sin(ts * 3.2 - (c + r) * 0.7)) + beat * 0.22) * inten;
-    a = Math.round(Math.min(0.7, a) * 5) / 5; ctx.fillStyle = 'hsla(' + hue + ',90%,48%,' + a.toFixed(2) + ')'; ctx.fillRect(tx + 4, ty + 4, T - 8, T - 8); ctx.fillStyle = 'hsla(' + hue + ',100%,75%,' + (a * 0.8).toFixed(2) + ')'; ctx.fillRect(tx + 4, ty + 4, T - 8, 4); ctx.fillRect(tx + 4, ty + 4, 4, T - 8);
-  }
   drawNPCs(ts, dt);
   var list = [];
   Object.keys(remotes).forEach(function (id) { var r = remotes[id]; r.sitting = r.sit === 1; r.self = false; list.push([id, r]); });
   me.sitting = me.sit >= 0; me.self = true; me.bubble = bubble; me.emote = emoteMe; me.n = me.name; me.c = me.color; list.push([myId, me]);
   list.sort(function (a, b) { return a[1].y - b[1].y; });
   list.forEach(function (it) { var p = it[1]; if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 80 || p.y > vy1 + 60) return; drawAvatar(ctx, p, it[0], ts); });
-  ctx.fillStyle = 'rgba(8,6,28,0.3)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
-  ctx.globalCompositeOperation = 'lighter';
-  var nl = fx ? 6 : 3;
-  for (var i = 0; i < nl; i++) { var a2 = ts * 0.5 + i * (Math.PI * 2 / nl), rx = 280 + 80 * Math.sin(ts * 0.3 + i), px = BALL.x + Math.cos(a2) * rx, py = BALL.y + Math.sin(a2) * rx * 0.75; ctx.globalAlpha = 0.5 * inten + beat * 0.2; ctx.drawImage([sprites.teal, sprites.blue, sprites.amber][i % 3], px - 90, py - 90, 180, 180); }
-  ctx.globalAlpha = 0.5 * inten + 0.1; ctx.drawImage(sprites.teal, DANCE.x + 100, DANCE.y + 50, 600, 580);
-  var cols = ['#ffd400', '#ff3ea5', '#12c8b8', '#7bd62a'], n = fx ? 5 : 3;
-  for (var l = 0; l < n; l++) { var ox = 1060 + l * (480 / (n - 1)), ang = Math.PI / 2 + Math.sin(ts * (0.7 + l * 0.13) + l) * 0.9, ca = Math.cos(ang), sa = Math.sin(ang); ctx.fillStyle = cols[l % 4]; ctx.globalAlpha = Math.min(0.9, (0.45 + 0.3 * beat) * inten + 0.1); for (var dd = 0; dd < 760; dd += 4) { var bx = Math.round((ox + ca * dd) / 4) * 4, by2 = Math.round((120 + sa * dd) / 4) * 4; ctx.fillRect(bx, by2, 4, 4); if (dd > 160 && dd % 8 === 0) { ctx.globalAlpha = 0.25 * inten; ctx.fillRect(bx - 4, by2, 4, 4); ctx.fillRect(bx + 4, by2, 4, 4); ctx.globalAlpha = Math.min(0.9, (0.45 + 0.3 * beat) * inten + 0.1); } } }
-  ctx.globalAlpha = 0.6; ctx.drawImage(sprites.amber, STAGE.x + 150, STAGE.y - 20, 300, 340); ctx.globalAlpha = 0.3 + beat * 0.3; ctx.drawImage(sprites.amber, STAGE.x + 300, STAGE.y + 30, 300, 300);
-  ctx.globalAlpha = 0.25; ctx.drawImage(sprites.yel, VIP.x + 120, VIP.y + 80, 400, 400);
-  ctx.globalAlpha = 0.15; ctx.drawImage(sprites.teal, 100, 400, 500, 300);
-  ctx.globalAlpha = 0.3; [300, 900, 1700, 2300].forEach(function (lx) { ctx.drawImage(sprites.amber, lx - 150, 1840, 300, 300); }); ctx.drawImage(sprites.teal, 1150, 1760, 300, 160);
-  var sc2 = ts % 12; if (fx && cur && playing && sc2 < 1.5 && Math.floor(sc2 * 6) % 2 === 0) { ctx.globalAlpha = 0.14; ctx.fillStyle = '#fff'; ctx.fillRect(DANCE.x, DANCE.y, DANCE.w, DANCE.h); }
+  ctx.fillStyle = 'rgba(8,6,28,0.15)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // boule a facettes (pixel)
   (function () { var bx = BALL.x, by = BALL.y; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(bx - 20, by + 20, 40, 8); ctx.fillStyle = '#0a0a12'; ctx.fillRect(bx - 24, by - 16, 48, 40); ctx.fillRect(bx - 16, by - 24, 32, 56); ctx.fillStyle = '#7e8c96'; ctx.fillRect(bx - 20, by - 16, 40, 32); ctx.fillRect(bx - 12, by - 20, 24, 40);
     for (var m = -2; m <= 1; m++) for (var m2 = -2; m2 <= 1; m2++) { ctx.fillStyle = (m + m2) & 1 ? '#cfdae2' : '#9fb0bc'; ctx.fillRect(bx + m * 10, by + m2 * 8, 8, 8); }
-    var sp = Math.floor(ts * 3) % 4; ctx.fillStyle = '#fff'; ctx.fillRect(bx - 12 + sp * 8, by - 12 + ((sp * 5) % 3) * 8, 4, 4); ctx.fillRect(bx + 8 - sp * 4, by + 4, 4, 4); })();
+     })();
   if (!CLUB.video) { ctx.globalAlpha = 1; ctx.fillStyle = '#060404'; ctx.fillRect(1092, 64, 416, 92); var sc = CLUB.screen ? String(CLUB.screen).toUpperCase().slice(0, 16) : ''; VCPIX.text(ctx, 'ECRAN GEANT', 1300, 84, 1, '#e8c27a', 4, { out: '#060404' }); if (sc) VCPIX.text(ctx, sc, 1300, 116, 1, '#b79a6a', 4, {}); else { VCPIX.text(ctx, 'AUCUNE VIDEO', 1300, 112, 1, '#b79a6a', 4, {}); VCPIX.text(ctx, 'POUR LE MOMENT', 1300, 132, 1, '#7a6a4a', 4, {}); } }
   else if (CLUB.screen) { ctx.globalAlpha = 1; ctx.fillStyle = '#050505'; ctx.fillRect(1100, 72, 400, 76); VCPIX.text(ctx, String(CLUB.screen).toUpperCase().slice(0, 15), 1300, 112, 1, '#e8c27a', 4, {}); }
   try { drawWaves(ts); } catch (e) {}
@@ -973,7 +956,7 @@ window.__vc = { sv: function () { svApply(); }, svsize: function () { return SV.
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 32, busy = false;
+  var BUILD = 33, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
