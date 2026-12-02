@@ -560,7 +560,7 @@ function applyAdmin(c, a) {
     l.t = t; l.rx = M.rx; l.tx = M.tx; l.frames = M.frames;
     if (!shown) return;
     var ok = M.fps >= 30 && netErr === 0 && online;
-    box.textContent = (ok ? 'OK ' : 'ALERTE ') + 'BUILD ' + 18 + '\nfps ' + M.fps + ' (images >50ms: ' + M.slow + ', pire ' + Math.round(M.worst) + 'ms)\nrecu ' + M.rxs + '/s  envoye ' + M.txs + '/s\nrejetes ' + netDrop + '  erreurs ' + netErr + '  reconnexions ' + M.rejoin + '\njoueurs distants ' + Object.keys(remotes).length + '  reseau ' + (online ? 'ok' : 'coupe') + (performance.memory ? '\nmemoire ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' Mo' : '');
+    box.textContent = (ok ? 'OK ' : 'ALERTE ') + 'BUILD ' + 19 + '\nfps ' + M.fps + ' (images >50ms: ' + M.slow + ', pire ' + Math.round(M.worst) + 'ms)\nrecu ' + M.rxs + '/s  envoye ' + M.txs + '/s\nrejetes ' + netDrop + '  erreurs ' + netErr + '  reconnexions ' + M.rejoin + '\njoueurs distants ' + Object.keys(remotes).length + '  reseau ' + (online ? 'ok' : 'coupe') + (performance.memory ? '\nmemoire ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' Mo' : '');
   }, 1000);
 })();
 setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
@@ -829,7 +829,7 @@ window.__vc = { me: me, remotes: remotes, metrics: function () { return JSON.par
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 18, busy = false;
+  var BUILD = 19, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
