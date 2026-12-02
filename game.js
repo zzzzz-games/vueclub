@@ -343,7 +343,7 @@ function setNet(ok) { online = ok; var n = $('net'); n.className = 'net ' + (ok 
 var M = { rx: 0, tx: 0, frames: 0, slow: 0, rejoin: 0, last: { rx: 0, tx: 0, frames: 0, t: 0 }, fps: 0, rxs: 0, txs: 0, worst: 0 };
 function net(ev, p) { M.tx++; if (ch && online) { try { ch.send({ type: 'broadcast', event: ev, payload: p }); } catch (e) {} } }
 var known = {}, rejoinT = 0;
-var RATE = { p: [40, 40], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], m: [4, 6], ask: [2, 4], np: [8, 30] }, buckets = {}, netErr = 0, netDrop = 0;
+var RATE = { dk: [2, 4], p: [40, 40], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], m: [4, 6], ask: [2, 4], np: [8, 30] }, buckets = {}, netErr = 0, netDrop = 0;
 function allow(ev, id) { // seau a jetons par emetteur et par evenement (anti-flood)
   var r = RATE[ev]; if (!r) return false; var k = ev + '|' + id, t = Date.now(), b = buckets[k];
   if (!b) { b = buckets[k] = { n: r[1], t: t }; if (Object.keys(buckets).length > 600) buckets = {}; }
@@ -364,7 +364,8 @@ function join() {
   on('rep', function (m) { onReport(m.payload); });
   on('m', function (m) { onMusic(m.payload); });
   on('adm', function (m) { onAdmin(m.payload); });
-  on('ask', function () { if (me.dj) sendMusic(); });
+  on('dk', function (m) { onDeckB(m.payload); });
+  on('ask', function () { if (me.dj) { sendMusic(); if (DECKS) sendDeckB(); } });
   ch.on('presence', { event: 'sync' }, function () {
     var st = ch.presenceState(), ids = Object.keys(st), d = null;
     var best = -1; ids.forEach(function (k) { (st[k] || []).forEach(function (x) { if (x.dj) { var v = +x.dj || 1; if (v >= best) { best = v; d = k; } } }); });
@@ -412,11 +413,12 @@ function onPos(p) {
   r.buf.push([t, +p.x, +p.y]); if (r.buf.length > 14) r.buf.shift();
   if (r.sit || (r.q && !full)) { /* seated or queued: keep buffer, still interpolated */ }
 }
+var POS_MS = 330; // ~3 positions/s en mouvement (avant: 10/s)
 function sendPos(force) {
   var t = now(), sig = Math.round(me.x) + ',' + Math.round(me.y);
   var meta = me.dance + ',' + me.sit + ',' + me.dj + ',' + me.drink + ',' + me.qt, moving = sig !== lastSig;
   var metaChanged = meta !== sendPos.meta, fullDue = force || metaChanged || t - lastFull > 3000;
-  if (!force && !fullDue && ((moving && t - lastSent < 100) || (!moving && t - lastSent < 3000))) return;
+  if (!force && !fullDue && ((moving && t - lastSent < POS_MS) || (!moving && t - lastSent < 3000))) return;
   if (!force && !moving && !fullDue) return;
   lastSent = t; lastSig = sig;
   if (fullDue) { lastFull = t; sendPos.meta = meta; net('p', { i: myId, n: me.name, x: Math.round(me.x), y: Math.round(me.y), c: me.color, f: +me.face.toFixed(2), d: me.dance, s: me.sit >= 0 ? 1 : 0, j: me.dj ? 1 : 0, r: me.drink, q: me.q ? me.qt : 0 }); }
@@ -486,6 +488,38 @@ function onMusic(p) {
   refreshMusicUI();
 }
 
+
+/* ---------- DECKS (experimental, ?decks=1): deuxieme lecteur YouTube + crossfader. Desactive par defaut. Non verifiable en headless (YouTube ne joue pas): a tester sur telephone. ---------- */
+var DECKS = false; try { DECKS = new URLSearchParams(location.search).get('decks') === '1'; } catch (e) {}
+var ytB = null, ytBReady = false, curB = null, playingB = false, XF = 0, pendingB = null;
+function near2() { try { var dx = me.x - STAGE.x - 300, dy = me.y - STAGE.y - 100, d = Math.hypot(dx, dy); return Math.max(0.35, Math.min(1, 1.2 - d / 1500)); } catch (e) { return 1; } }
+function sendDeckB() { if (!me.dj) return; var pos = 0; try { pos = ytBReady && curB ? ytB.getCurrentTime() : 0; } catch (e) {} net('dk', { i: myId, v: curB ? curB.vid : null, t: curB ? curB.title : '', pos: pos, pl: playingB ? 1 : 0, xf: XF }); }
+function onDeckB(p) {
+  if (!DECKS || me.dj || !p || !djId || p.i !== djId) return;
+  var xf = +p.xf; if (isFinite(xf)) XF = Math.max(0, Math.min(1, xf));
+  if (!ytBReady) { pendingB = p; return; }
+  var vid = typeof p.v === 'string' && /^[A-Za-z0-9_-]{11}$/.test(p.v) ? p.v : null;
+  if (!vid) { curB = null; playingB = false; try { ytB.stopVideo(); } catch (e) {} return; }
+  var pos = (+p.pos || 0) + 0.15, nv = !curB || curB.vid !== vid; curB = { vid: vid, title: String(p.t || '').slice(0, 120) }; playingB = !!p.pl;
+  try { if (nv) { ytB.loadVideoById({ videoId: vid, startSeconds: pos }); if (!playingB) ytB.pauseVideo(); } else { var d = Math.abs(ytB.getCurrentTime() - pos), st = ytB.getPlayerState(); if (playingB && d > 2.5) ytB.seekTo(pos, true); if (playingB && st !== 1 && st !== 3) ytB.playVideo(); if (!playingB && st === 1) ytB.pauseVideo(); } } catch (e) {}
+  var tt = $('titleB'); if (tt) tt.textContent = curB.title ? '🎵 B: ' + curB.title : '';
+}
+if (DECKS) {
+  var panel = $('musicPanel'), box = document.createElement('div'); box.id = 'deckB';
+  box.innerHTML = '<div class="row"><b>Deck B</b><span id="titleB"></span></div><div id="ytwrapB"><div id="ytp2"></div></div>' +
+    '<div id="djCtlB" class="hidden"><form id="ytFormB"><input id="ytInB" placeholder="Lien YouTube (deck B)" autocomplete="off"><button>Charger</button></form><div class="row"><button type="button" id="ppB">⏯ B</button></div>' +
+    '<div class="row"><span>A</span><input id="xf" type="range" min="0" max="100" value="0"><span>B</span></div></div>';
+  var after = $('queue'); after.parentNode.insertBefore(box, after);
+  var tmr = setInterval(function () {
+    if (!(window.YT && YT.Player && ytReady)) return; clearInterval(tmr);
+    ytB = new YT.Player('ytp2', { width: 256, height: 144, playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin }, events: { onReady: function () { ytBReady = true; if (pendingB) { onDeckB(pendingB); pendingB = null; } }, onError: function () { feed('⚠️ Deck B: vidéo indisponible.'); } } });
+  }, 500);
+  $('ytFormB').onsubmit = function (e) { e.preventDefault(); if (!me.dj || !ytBReady) return; var v = parseYT($('ytInB').value); if (!v) { feed('Lien YouTube invalide.'); return; } $('ytInB').value = ''; curB = { vid: v, title: '' }; playingB = true; titleFor(v, function (t) { if (curB && curB.vid === v) { curB.title = t; $('titleB').textContent = t ? '🎵 B: ' + t : ''; sendDeckB(); } }); try { ytB.loadVideoById(v); } catch (x) {} sendDeckB(); };
+  $('ppB').onclick = function () { if (!me.dj || !ytBReady || !curB) return; try { if (playingB) { ytB.pauseVideo(); playingB = false; } else { ytB.playVideo(); playingB = true; } } catch (x) {} sendDeckB(); };
+  $('xf').oninput = function () { XF = (+$('xf').value) / 100; sendDeckB(); };
+  setInterval(function () { $('djCtlB').classList.toggle('hidden', !me.dj); if (me.dj && curB && playingB) sendDeckB(); }, 5000);
+  setInterval(function () { $('djCtlB').classList.toggle('hidden', !me.dj); }, 1000);
+}
 /* ---------- regie (Diffuseur): commandes signees ECDSA, verifiees par chaque client. Sans cle valide: tout est refuse (fail-closed). ---------- */
 var CLUB = { scene: 'auto', screen: '' }, admSeen = {}, admLastTs = {}, admBusy = Promise.resolve();
 var CLUB_SCENES = ['auto', 'blackout', 'red', 'amber', 'strobe', 'max'];
@@ -526,7 +560,7 @@ function applyAdmin(c, a) {
     l.t = t; l.rx = M.rx; l.tx = M.tx; l.frames = M.frames;
     if (!shown) return;
     var ok = M.fps >= 30 && netErr === 0 && online;
-    box.textContent = (ok ? 'OK ' : 'ALERTE ') + 'BUILD ' + 17 + '\nfps ' + M.fps + ' (images >50ms: ' + M.slow + ', pire ' + Math.round(M.worst) + 'ms)\nrecu ' + M.rxs + '/s  envoye ' + M.txs + '/s\nrejetes ' + netDrop + '  erreurs ' + netErr + '  reconnexions ' + M.rejoin + '\njoueurs distants ' + Object.keys(remotes).length + '  reseau ' + (online ? 'ok' : 'coupe') + (performance.memory ? '\nmemoire ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' Mo' : '');
+    box.textContent = (ok ? 'OK ' : 'ALERTE ') + 'BUILD ' + 18 + '\nfps ' + M.fps + ' (images >50ms: ' + M.slow + ', pire ' + Math.round(M.worst) + 'ms)\nrecu ' + M.rxs + '/s  envoye ' + M.txs + '/s\nrejetes ' + netDrop + '  erreurs ' + netErr + '  reconnexions ' + M.rejoin + '\njoueurs distants ' + Object.keys(remotes).length + '  reseau ' + (online ? 'ok' : 'coupe') + (performance.memory ? '\nmemoire ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' Mo' : '');
   }, 1000);
 })();
 setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
@@ -584,9 +618,10 @@ function ambTick() {
   var sb = $('sndBtn');
   if (ytReady && playing && cur) { var st = -2; try { st = yt.getPlayerState(); } catch (e) {} if (st === 1 || st === 3) { stuck = 0; if (audioOk) sb.classList.add('hidden'); } else if (++stuck > 8) { sb.textContent = '\uD83D\uDD0A Toucher pour activer la musique'; sb.classList.remove('hidden'); } }
   else { stuck = 0; sb.classList.add('hidden'); }
-  if (ytReady && playing) { try { yt.setVolume(Math.round(+$('vol').value * (out ? 0.4 : near))); } catch (e) {} }
+  if (ytReady && playing) { try { yt.setVolume(Math.round(+$('vol').value * (out ? 0.4 : near) * (DECKS ? Math.cos(XF * Math.PI / 2) : 1))); } catch (e) {} }
 }
 setInterval(ambTick, 300);
+setInterval(function () { if (DECKS && ytB && ytBReady && curB && playingB) { try { var v = Math.round(+$('vol').value * (near2()) * Math.sin(XF * Math.PI / 2)); ytB.setVolume(v); } catch (e) {} } }, 300);
 
 /* ---------- drawing ---------- */
 var SKIN = ['#f1c9a5', '#d9a273', '#a86c45', '#6b4128'], HAIR = ['#1a1a1a', '#5a3318', '#e6c35c', '#c0392b', '#8e44ad', '#2c3e50'];
@@ -737,7 +772,7 @@ function loop(t) {
   if (me.dance && !me.q && me.x > DANCE.x && me.x < DANCE.x + DANCE.w && me.y > DANCE.y && me.y < DANCE.y + DANCE.h) { danceAcc += dt; if (danceAcc >= 5) { danceAcc = 0; setCoins(me.coins + 3); feed('+3 ⚡ (tu danses sur la piste)'); } }
   if (!me.q) { presAcc += dt; if (presAcc >= 60) { presAcc = 0; setCoins(me.coins + 5); feed('+5 ⚡ (présence dans le club)'); } }
   sendPos(false);
-  var tn = now(), rt = tn - 140;
+  var tn = now(), rt = tn - POS_MS - 50; // delai d'interpolation = un intervalle d'envoi + marge
   Object.keys(remotes).forEach(function (id) {
     var r = remotes[id]; if (tn - r.last > 9000) { delete remotes[id]; return; }
     var b = r.buf, ox = r.x, oy = r.y;
@@ -764,7 +799,7 @@ function startGame() {
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
-window.__vc = { me: me, remotes: remotes, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale() }; } };
+window.__vc = { me: me, remotes: remotes, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale(), decks: DECKS, xf: XF, curB: curB ? curB.vid : null, ytBReady: ytBReady }; } };
 /* ---------- gestionnaire central des fenetres: un seul ouvert, bouton X, Echap, clic hors fenetre ---------- */
 (function () {
   var IDS = ['emoPanel', 'drinkPanel', 'chatPanel', 'musicPanel', 'help', 'pmenu'], stack = [];
@@ -794,7 +829,7 @@ window.__vc = { me: me, remotes: remotes, metrics: function () { return JSON.par
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 17, busy = false;
+  var BUILD = 18, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
