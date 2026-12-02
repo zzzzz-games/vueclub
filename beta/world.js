@@ -61,7 +61,9 @@ var INTER = [
   {id:'photo',rect:[1750,1650,70,90], range:70, label:'Photomaton (E)'},
   {id:'fog',  rect:[1620,330,40,40], range:80, label:'Machine à fumée (E)'},
   {id:'sink', rect:[2200,1440,260,30], range:50, label:'Se laver les mains (E)'},
-  {id:'sink', rect:[2200,1530,260,30], range:50, label:'Se laver les mains (E)'}
+  {id:'sink', rect:[2200,1530,260,30], range:50, label:'Se laver les mains (E)'},
+  {id:'flyers', rect:[1010,1722,120,30], range:80, label:'Mur de flyers (E)'},
+  {id:'dealer', rect:[1560,1722,100,30], range:80, label:'Parler au dealer fictif (E)'}
 ];
 var DRINKS = [
   {e:'🍸',n:'Cocktail néon',p:20},{e:'🍺',n:'Bière',p:12},{e:'🥃',n:'Whisky',p:18},
