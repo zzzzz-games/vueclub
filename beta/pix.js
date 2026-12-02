@@ -75,7 +75,7 @@ var VCPIX = (function () {
     function neonLine(x, y, w, h, col, thick) { var ax = A(x), ay = A(y), aw = A(w), ah = A(h), t = thick || 1;
       a(0.25, col, function () { r(ax - 1, ay - 1, aw + 2, ah + 2, col); r(ax - 2, ay - 2, aw + 4, ah + 4, col); }); a(1, col, function () { }); r(ax, ay, aw, ah, P.ink);
       r(ax, ay, aw, t, col); r(ax, ay + ah - t, aw, t, col); r(ax, ay, t, ah, col); r(ax + aw - t, ay, t, ah, col); }
-    function neonText(txt, x, y, sc, col, ot) { text(g, txt, x / 4, y / 4, sc, col, 1, { glow: col, out: ot || P.ink }); }
+    function neonText(txt, x, y, sc, col, ot) { if (y < 1790) return; text(g, txt, x / 4, y / 4, sc, col, 1, { glow: col, out: ot || P.ink }); }
     function brickWall(x, y, w, h) {
       var ax = A(x), ay = A(y), aw = Math.max(1, A(w)), ah = Math.max(1, A(h));
       r(ax, ay + ah, aw, 1, 'rgba(0,0,0,0.5)'); r(ax, ay + ah + 1, aw, 1, 'rgba(0,0,0,0.25)'); r(ax + aw, ay, 1, ah + 1, 'rgba(0,0,0,0.35)');
@@ -162,9 +162,9 @@ var VCPIX = (function () {
     [1440, 1530].forEach(function (y0, i) { var ax = A(2200), ay = A(y0 - 6 + (i ? 6 : 0)); r(ax, ay, 65, 8, P.c5); r(ax, ay, 65, 1, P.w); r(ax, ay + 7, 65, 1, P.c1); for (var k = 0; k < 4; k++) { circle(g, ax + 9 + k * 16, ay + 4, 3, '#cfe8ff', 1); r(ax + 8 + k * 16, ay + 1, 2, 1, P.c4); } r(ax, ay + (i ? 9 : -3), 65, 2, 'rgba(120,200,255,0.9)'); });
     // photomaton
     (function () { var ax = A(1750), ay = A(1650); r(ax + 1, ay + 23, 18, 2, 'rgba(0,0,0,0.4)'); bevelBox(ax, ay, 18, 23, '#1b1030', P.g, P.ink); outline(ax, ay, 18, 23, P.ink); r(ax + 2, ay + 8, 14, 13, '#3a1a5a'); for (var i = 0; i < 14; i += 3) r(ax + 2 + i, ay + 8, 1, 13, '#5a2a8a'); r(ax + 3, ay + 2, 12, 5, P.ink); }());
-    text(g, 'PHOTO', A(1785), A(1654) + 4, 1, P.g, 1, { glow: P.g });
+    
     // mur de flyers
-    (function () { var ax = A(1000), ay = A(1700); bevelBox(ax, ay, 35, 13, '#1a1a1a', P.c4, P.ink); [[P.y, 'VU'], [P.g, 'NI'], [P.t, 'LI']].forEach(function (f, i) { var fx0 = ax + 3 + i * 11, fy0 = ay + 2 + (i === 1 ? 1 : 0); r(fx0, fy0, 9, 10, f[0]); r(fx0, fy0, 9, 1, 'rgba(255,255,255,0.4)'); text(g, f[1], fx0 + 4.5, fy0 + 5.5, 1, P.ink, 1, {}); r(fx0 + 4, fy0 - 1, 1, 1, P.p); }); })();
+    (function () { var ax = A(1000), ay = A(1700); bevelBox(ax, ay, 35, 13, '#1a1a1a', P.c4, P.ink); [[P.y, 'VU'], [P.g, 'NI'], [P.t, 'LI']].forEach(function (f, i) { var fx0 = ax + 3 + i * 11, fy0 = ay + 2 + (i === 1 ? 1 : 0); r(fx0, fy0, 9, 10, f[0]); r(fx0, fy0, 9, 1, 'rgba(255,255,255,0.4)'); r(fx0 + 2, fy0 + 3, 5, 1, P.ink); r(fx0 + 2, fy0 + 6, 3, 1, P.ink); r(fx0 + 4, fy0 - 1, 1, 1, P.p); }); })();
     neonText('FLYERS', 1070, 1694, 1, P.y, P.ink);
     // coin dealer fictif
     (function () { var ax = A(1540), ay = A(1700); bevelBox(ax, ay, 35, 13, '#161018', P.g, P.ink); [[P.t, 4], [P.v, 11], [P.y, 18]].forEach(function (f) { r(ax + f[1], ay + 7, 4, 3, f[0]); r(ax + f[1] + 1, ay + 5, 2, 2, f[0]); r(ax + f[1], ay + 7, 1, 1, 'rgba(255,255,255,0.5)'); }); })();
@@ -187,7 +187,7 @@ var VCPIX = (function () {
     neonText('WC HOMMES', 2340, 1360, 1, P.w); neonText('WC FEMMES', 2340, 1590, 1, P.rust2);
     /* graffitis: lettres pixel, contour noir, reflet, coulures */
     var COL = [P.y, P.g, P.t, P.p, P.v];
-    function tag(txt, wx, wy, col, sc, slant, rot) { text(g, txt, wx / 4, wy / 4, sc, col, 1, { out: P.ink, slant: slant || 0.25, drip: true, rnd: R, hi: '#ffffff', shadow: 'rgba(0,0,0,0.35)' }); }
+    function tag(txt, wx, wy, col, sc, slant, rot) { if (wy < 1790) return; text(g, txt, wx / 4, wy / 4, sc, col, 1, { out: P.ink, slant: slant || 0.25, drip: true, rnd: R, hi: '#ffffff', shadow: 'rgba(0,0,0,0.35)' }); }
     tag('VU', 140, 22, COL[0], 3); tag('NIGHT', 420, 22, COL[3], 2); tag('CLUB', 820, 22, COL[2], 3); tag('LIVE', 1700, 22, COL[1], 3); tag('FUNK', 2300, 22, COL[4], 3);
     tag('DJ', 1960, 640 + 8, COL[0], 2); tag('VU', 2200, 1182, COL[3], 2);
     tag('RAVE', 240, 1826, COL[1], 3, 0.3); tag('FRESH', 1750, 1826, COL[2], 3); tag('GROOVE', 2350, 1826, COL[0], 3);
