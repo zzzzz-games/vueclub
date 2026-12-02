@@ -64,15 +64,14 @@ var DRINKS = [
   {e:'🧃',n:'Mocktail',p:10},{e:'🍾',n:'Champagne',p:50},{e:'🥤',n:'Soda',p:8}
 ];
 var START_COINS = 100, COIN_NAME = 'Néons';
-/* Videur : chaque question a une bonne reponse (index 0 = bonne, melange a l'affichage). A modifier librement. */
+/* Videur : les n premieres reponses de chaque liste sont bonnes (n=1 par defaut), melangees a l'affichage. h = indice affiche si mauvaise reponse. A modifier librement. */
 var QUIZ = [
-  {q:'Combien font 12 x 3 ?',a:['36','33','38']},
-  {q:'Quel est le tempo (BPM) classique de la house ?',a:['124','60','240']},
-  {q:'Avant de trinquer, on dit quoi ?',a:['Santé !','Au revoir !','Bonne nuit !']},
-  {q:'Le DJ passe un son que tu n\'aimes pas. Tu fais quoi ?',a:['Je danse quand même','Je pars en claquant la porte','Je coupe le son du DJ']},
-  {q:'Dans le club, on respecte les autres joueurs.',a:['Vrai, toujours','Faux, c\'est la jungle']},
-  {q:'De quelle couleur brille un néon rose ?',a:['Rose','Vert pomme','Marron']},
-  {q:'Quelle est la règle d\'or du videur ?',a:['Pas de bagarre, que de la danse','Tout le monde dort à 22h','Pas de musique']}
+  {q:'Combien font 12 x 3 ?',a:['36','33','38'],h:'Indice : 10 x 3 = 30, puis ajoute 2 x 3.'},
+  {q:'Avant de trinquer, on dit quoi ?',a:['Santé !','Cheers !','Tchin !','Au revoir !','Bonne nuit !'],n:3,h:'Indice : un mot qui se dit en levant son verre.'},
+  {q:'Le DJ passe un son que tu n\'aimes pas. Tu fais quoi ?',a:['Je danse quand même','Je vais au bar','Je discute avec les autres','Je crie sur le DJ'],n:3,h:'Indice : le club est fait pour s\'amuser, pas pour s\'énerver.'},
+  {q:'Dans le club, on respecte les autres joueurs.',a:['Vrai, toujours','Oui, évidemment','Faux, c\'est la jungle'],n:2,h:'Indice : le videur aime les gens sympas.'},
+  {q:'De quelle couleur brille un néon rose ?',a:['Rose','Magenta','Marron','Vert pomme'],n:2,h:'Indice : regarde les néons autour de toi.'},
+  {q:'Quelle musique passe dans une boîte de nuit ?',a:['De la musique à danser','De la house','De la techno','Le bruit des tondeuses'],n:3,h:'Indice : on y danse toute la nuit.'}
 ];
 var BOUNCER = {x:1300,y:1560};
 var EMOTES = ['😂','😍','🔥','👏','🎉','😎','❤️','👋','🤘','😴','🥳','🙌'];
