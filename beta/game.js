@@ -547,9 +547,9 @@ function onAdmin(p) {
   if (!p || typeof p.c !== 'string' || typeof p.s !== 'string' || typeof p.n !== 'string' || typeof p.sig !== 'string' || p.s.length > 1200 || p.n.length > 40 || p.sig.length > 200) return;
   var ts = +p.ts; if (!isFinite(ts) || Math.abs(Date.now() - ts) > 120000) return; // fenetre +-2 min
   if (typeof ZZAuth === 'undefined' || typeof ZZ_KEYS === 'undefined' || !ZZ_KEYS.pubs || !ZZ_KEYS.pubs.length) return;
-  var id = p.n; if (admSeen[id]) return;
+  var id = p.n; if (admSeen[id]) return; M.admRx = (M.admRx | 0) + 1;
   admBusy = admBusy.then(function () { return ZZAuth.verify(ZZ_KEYS, 'zz-club:' + p.c + ':' + p.s + ':' + ts + ':' + p.n, p.sig); }).then(function (ok) {
-    if (!ok || admSeen[id]) return;
+    if (!ok) { M.admRej = (M.admRej | 0) + 1; return; } if (admSeen[id]) return;
     if (ts <= (admLastTs[p.c] || 0)) return; // ordre croissant par commande (anti rejeu)
     admSeen[id] = 1; admLastTs[p.c] = ts; var ks = Object.keys(admSeen); if (ks.length > 300) delete admSeen[ks[0]];
     var a; try { a = JSON.parse(p.s); } catch (e) { return; } if (!a || typeof a !== 'object') return;
@@ -561,6 +561,7 @@ function applyAdmin(c, a) {
   if (c === 'state' || c === 'screen') { if (typeof a.screen === 'string') CLUB.screen = a.screen.slice(0, 40); }
   if (c === 'state' || c === 'video') { var vv = typeof a.v === 'string' ? a.v : (typeof a.video === 'string' ? a.video : null); if (vv !== null && (vv === '' || /^[A-Za-z0-9_-]{11}$/.test(vv)) && vv !== CLUB.video) { CLUB.video = vv; if (vv) feed('📺 Une vidéo est lancée sur l\'écran géant.'); var t0 = +(a.t0 || a.vt0); CLUB.vt0 = isFinite(t0) && t0 > 0 ? Math.min(t0, Date.now()) : Date.now(); svApply(); } }
   if (c === 'state' || c === 'autodj') { var au = c === 'state' ? a.auto : a; if (au && typeof au === 'object') { var on = !!au.on, av = typeof au.v === 'string' && /^[A-Za-z0-9_-]{11}$/.test(au.v) ? au.v : '', at0 = +au.t0; if (!isFinite(at0) || at0 <= 0) at0 = Date.now(); at0 = Math.min(at0, Date.now()); if (on !== CLUB.auto.on || av !== CLUB.auto.v) { CLUB.auto = { on: on, v: av, t0: at0 }; autoApply(); } } }
+  if (c === 'state' || c === 'marquee') { var mt = typeof a.m === 'string' ? a.m : (typeof a.marquee === 'string' ? a.marquee : null); if (mt !== null && mt.slice(0, 140) !== CLUB.marquee) { CLUB.marquee = mt.slice(0, 140) || 'VUECLUB'; try { svMarquee(); } catch (e) {} } }
   if (c === 'state' || c === 'prices') {
     if (Array.isArray(a.prices)) { var ch2 = false; a.prices.slice(0, DRINKS.length).forEach(function (v, i) { v = +v; if (isFinite(v) && v >= 0 && v <= 999 && DRINKS[i].p !== Math.round(v)) { DRINKS[i].p = Math.round(v); ch2 = true; } }); if (ch2) renderDrinks(); }
   }
@@ -706,33 +707,52 @@ function drawLabel(g, p, t) {
   if (p.emote && p.emote.until > t) { var k = (p.emote.until - t) / 3500; g.font = '26px Arial'; g.globalAlpha = Math.min(1, k * 2); g.fillText(p.emote.e, p.x, yy - 6 - (1 - k) * 16); g.globalAlpha = 1; }
 }
 
-/* ---------- ecran geant video (beta): YouTube muet, synchronise sur l'heure de lancement donnee par la regie ---------- */
-var SV = { p: null, ready: false, wrap: null, inner: null, shown: false, playingNow: null };
-function svInit() {
-  if (SV.wrap) return; var w = document.createElement('div'); w.id = 'scrvid';
-  w.style.cssText = 'position:fixed;left:0;top:0;width:400px;height:110px;overflow:hidden;pointer-events:none;z-index:1;display:none;transform-origin:0 0;background:#000;box-shadow:0 0 30px rgba(217,164,65,.45)';
-  var i = document.createElement('div'); i.style.cssText = 'position:absolute;left:0;top:-57px;width:400px;height:225px'; var t = document.createElement('div'); t.id = 'svp'; i.appendChild(t); w.appendChild(i);
-  document.body.insertBefore(w, $('cv2')); SV.wrap = w; SV.inner = i;
+/* ---------- bandeau defilant + ecran video EN HAUT (beta): YouTube muet, synchronise sur l'heure de lancement de la regie ---------- */
+var SV = { p: null, ready: false, top: null, mq: null, box: null, msg: null, tall: false, apiTries: 0 };
+CLUB.marquee = 'VUECLUB';
+function svLayout() {
+  if (!SV.top) return; var h = SV.top.offsetHeight; var t = $('top'), f = $('feed');
+  if (t) t.style.top = (h + 8) + 'px'; if (f) f.style.top = (h + 54) + 'px';
 }
-function svOffset() { return Math.max(0, (Date.now() - CLUB.vt0) / 1000); }
+function svInit() {
+  if (SV.top) return;
+  var c = document.createElement('div'); c.id = 'topvid';
+  c.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:30;background:#111;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+  var st = document.createElement('style'); st.textContent = '#mqin{display:inline-block;white-space:nowrap;padding-left:100%;animation:mq 16s linear infinite}@keyframes mq{to{transform:translateX(-100%)}}';
+  document.head.appendChild(st);
+  var mq = document.createElement('div'); mq.style.cssText = 'height:28px;line-height:28px;overflow:hidden;font-weight:800;font-size:15px;letter-spacing:1px;background:#111;border-bottom:1px solid #333'; mq.innerHTML = '<span id="mqin"></span>';
+  var box = document.createElement('div'); box.style.cssText = 'position:relative;width:100%;height:46px;overflow:hidden;background:#000';
+  var vin = document.createElement('div'); vin.id = 'svin'; vin.style.cssText = 'position:absolute;left:50%;top:50%;width:640px;height:360px;transform-origin:50% 50%;display:none;pointer-events:none'; var pl = document.createElement('div'); pl.id = 'svp'; vin.appendChild(pl); box.appendChild(vin);
+  var msg = document.createElement('div'); msg.style.cssText = 'position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:#bbb;padding:0 10px;pointer-events:none'; box.appendChild(msg);
+  box.onclick = function () { if (!CLUB.video) return; SV.tall = !SV.tall; svSize(); };
+  c.appendChild(mq); c.appendChild(box); document.body.appendChild(c);
+  SV.top = c; SV.mq = mq; SV.box = box; SV.msg = msg; SV.vin = vin; svMarquee(); svSize();
+}
+function svMarquee() { var e = $('mqin'); if (!e) return; var t = (CLUB.marquee || 'VUECLUB') + '   ✦   '; e.textContent = t + t + t; e.style.animationDuration = Math.max(10, Math.round(t.length * 0.9)) + 's'; }
+function svSize() {
+  if (!SV.box) return; var w = innerWidth, hh;
+  if (!CLUB.video) { hh = 46; SV.vin.style.display = 'none'; }
+  else { hh = SV.tall ? Math.round(w * 9 / 16) : Math.min(Math.round(innerHeight * 0.22), 170); SV.vin.style.display = 'block'; var sc = Math.max(w / 640, hh / 360); SV.vin.style.transform = 'translate(-50%,-50%) scale(' + sc.toFixed(3) + ')'; }
+  SV.box.style.height = hh + 'px'; svLayout();
+}
+function svStatus(t) { if (SV.msg) SV.msg.textContent = t || ''; }
+function svIdle() { svStatus(CLUB.video ? '' : 'Écran vidéo : aucune vidéo pour le moment · régie : ' + (M.admRx | 0) + ' commande(s) reçue(s)' + (M.admRej ? ', ' + M.admRej + ' refusée(s)' : '')); }
 function svApply() {
-  svInit();
-  if (!CLUB.video) { SV.wrap.style.display = 'none'; SV.shown = false; if (SV.ready) { try { SV.p.stopVideo(); } catch (e) {} } return; }
-  if (!window.YT || !YT.Player) { setTimeout(svApply, 1000); return; }
+  svInit(); svSize(); svIdle();
+  if (!CLUB.video) { if (SV.ready) { try { SV.p.stopVideo(); } catch (e) {} } return; }
+  if (!window.YT || !YT.Player) { svStatus('Chargement de YouTube…'); if (++SV.apiTries > 8) { svStatus('YouTube ne se charge pas (bloqueur de pub ou réseau ?). Désactive le bouclier Brave pour ce site.'); } setTimeout(svApply, 1000); return; }
   if (!SV.p) {
-    SV.p = new YT.Player('svp', { width: 400, height: 225, playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, modestbranding: 1, origin: location.origin },
-      events: { onReady: function () { SV.ready = true; try { SV.p.mute(); } catch (e) {} svApply(); }, onStateChange: function (e) { if (e.data === 0 && CLUB.video) { CLUB.vt0 = Date.now(); try { SV.p.seekTo(0, true); SV.p.playVideo(); } catch (x) {} } }, onError: function () { SV.err = 1; feed('📺 Cette vidéo ne peut pas être lue ici (intégration bloquée ou privée).'); } } });
+    SV.p = new YT.Player('svp', { width: 640, height: 360, playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, modestbranding: 1, origin: location.origin },
+      events: { onReady: function () { SV.ready = true; try { SV.p.mute(); } catch (e) {} svApply(); }, onStateChange: function (e) { if (e.data === 1) svStatus(''); if (e.data === 0 && CLUB.video) { CLUB.vt0 = Date.now(); try { SV.p.seekTo(0, true); SV.p.playVideo(); } catch (x) {} } },
+        onError: function (e) { svStatus('Cette vidéo ne peut pas être lue ici (code ' + (e && e.data) + ' : intégration bloquée, privée ou supprimée). Essaie un autre lien.'); feed('📺 Vidéo non lisible ici.'); } } });
     return;
   }
-  if (!SV.ready) return; SV.err = 0;
-  try { SV.p.loadVideoById({ videoId: CLUB.video, startSeconds: svOffset() }); SV.p.mute(); } catch (e) {}
+  if (!SV.ready) return; svStatus('Chargement de la vidéo…');
+  try { SV.p.loadVideoById({ videoId: CLUB.video, startSeconds: Math.max(0, (Date.now() - CLUB.vt0) / 1000) }); SV.p.mute(); } catch (e) {}
 }
-function svPlace() {
-  if (!SV.wrap) return;
-  var on = !!CLUB.video, x = vw / 2 + (1100 - camR.x) * zoom, y = vh / 2 + (44 - camR.y) * zoom, vis = on && x < vw && x + 400 * zoom > 0 && y < vh && y + 110 * zoom > 0;
-  if (vis) { SV.wrap.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + zoom.toFixed(3) + ')'; }
-  if (vis !== SV.shown) { SV.shown = vis; SV.wrap.style.display = vis ? 'block' : 'none'; if (SV.ready) { try { vis ? SV.p.playVideo() : SV.p.pauseVideo(); } catch (e) {} } }
-}
+function svPlace() { if (!SV.top) { svInit(); svIdle(); } }
+window.addEventListener('resize', function () { try { svSize(); } catch (e) {} });
+setInterval(function () { try { if (!CLUB.video) svIdle(); } catch (e) {} }, 2000);
 
 /* ---------- auto-DJ (beta, desactive par defaut): la regie envoie la piste en cours, les clients la jouent seulement si aucun DJ humain n'est aux platines ---------- */
 var autoOn = false;
@@ -895,7 +915,7 @@ window.__vc = { club: CLUB, me: me, remotes: remotes, metrics: function () { ret
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 25, busy = false;
+  var BUILD = 26, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
