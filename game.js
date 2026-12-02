@@ -318,6 +318,7 @@ function onReport(p) {
 var sb = null, ch = null, online = false, djId = null, lastSent = 0, lastFull = 0, lastSig = '', joinTries = 0;
 function setNet(ok) { online = ok; var n = $('net'); n.className = 'net ' + (ok ? 'ok' : 'bad'); n.title = ok ? 'Connecté' : 'Reconnexion…'; }
 function net(ev, p) { if (ch && online) { try { ch.send({ type: 'broadcast', event: ev, payload: p }); } catch (e) {} } }
+var known = {}, rejoinT = 0;
 function join() {
   if (!window.supabase) { setNet(false); setTimeout(join, 2000); return; }
   if (!sb) sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
@@ -341,11 +342,25 @@ function join() {
     $('djName').textContent = d ? '🎧 DJ ' + nm : 'Aucun DJ'; refreshMusicUI();
     Object.keys(remotes).forEach(function (id) { if (ids.indexOf(id) < 0) delete remotes[id]; });
   });
-  ch.on('presence', { event: 'join' }, function (e) { if (e.key !== myId) { if (e.newPresences && e.newPresences[0]) logChat('', '→ ' + String(e.newPresences[0].n || '?').slice(0, 14) + ' est entré', true); setTimeout(function () { sendPos(true); }, 300); } });
-  ch.on('presence', { event: 'leave' }, function (e) { if (e.key !== myId && e.leftPresences && e.leftPresences[0]) logChat('', '← ' + String(e.leftPresences[0].n || '?').slice(0, 14) + ' est parti', true); delete remotes[e.key]; });
+  ch.on('presence', { event: 'join' }, function (e) {
+    if (e.key === myId) return;
+    var nm = e.newPresences && e.newPresences[0] ? String(e.newPresences[0].n || '?').slice(0, 14) : '?', t = now(), k = e.key, kn = known[k];
+    if (!kn || t - kn.seen > 120000) logChat('', '→ ' + nm + ' est entré', true); // pas de spam si reconnexion rapide
+    known[k] = { seen: t, n: nm };
+    setTimeout(function () { sendPos(true); }, 300);
+  });
+  ch.on('presence', { event: 'leave' }, function (e) {
+    var k = e.key; if (k === myId) return;
+    delete remotes[k];
+    var nm = e.leftPresences && e.leftPresences[0] ? String(e.leftPresences[0].n || '?').slice(0, 14) : '?';
+    setTimeout(function () { // delai de grace: une coupure 5G de quelques secondes n'est pas un depart
+      var st = ch && ch.presenceState ? ch.presenceState() : {};
+      if (!st[k]) { logChat('', '← ' + nm + ' est parti', true); if (known[k]) known[k].seen = now() - 119000; }
+    }, 8000);
+  });
   ch.subscribe(function (status) {
     if (status === 'SUBSCRIBED') { joinTries = 0; setNet(true); track(); sendPos(true); setTimeout(function () { net('ask', {}); }, 800); }
-    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { setNet(false); joinTries++; setTimeout(join, Math.min(15000, 1500 * joinTries)); }
+    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { setNet(false); if (!rejoinT) { joinTries++; var dl = Math.min(15000, 1500 * Math.pow(1.6, joinTries - 1)); rejoinT = setTimeout(function () { rejoinT = 0; join(); }, dl * (0.7 + Math.random() * 0.6)); } }
   });
 }
 function track() { try { ch.track({ n: me.name, dj: !!me.dj }); } catch (e) {} }
@@ -599,7 +614,7 @@ function startGame() {
   me.x = BOUNCER.x; me.y = BOUNCER.y + 60; cam.x = me.x; cam.y = me.y - 120;
   join(); logChat('', 'Bienvenue dans VueClub, ' + me.name + '. Clique un joueur pour le bloquer ou le signaler.', true);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !online) join(); });
-  addEventListener('online', function () { join(); });
+  addEventListener('online', function () { if (!rejoinT) join(); });
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
