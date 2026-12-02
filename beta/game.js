@@ -841,7 +841,7 @@ function svApply() {
   if (!SV.p) {
     SV.p = new YT.Player('svp', { width: 640, height: 360, playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, modestbranding: 1, origin: location.origin },
       events: { onReady: function () { SV.ready = true; try { SV.p.mute(); } catch (e) {} svApply(); }, onStateChange: function (e) { if (e.data === 1) { svStatus(''); svState('DOCKED', 'lecture en cours'); } if (e.data === 0 && CLUB.video) { CLUB.vt0 = Date.now(); try { SV.p.seekTo(0, true); SV.p.playVideo(); } catch (x) {} } },
-        onError: function (e) { svState('ERROR', 'YouTube code ' + (e && e.data)); svStatus('Cette vidéo ne peut pas être lue ici (code ' + (e && e.data) + ' : intégration bloquée, privée ou supprimée). Essaie un autre lien.'); feed('📺 Vidéo non lisible ici.'); } } });
+        onError: function (e) { svState('ERROR', 'YouTube code ' + (e && e.data)); svStatus('Vidéo non lisible (code YouTube ' + (e && e.data) + ' : ' + ({ 100: 'introuvable ou privée', 101: 'lecture intégrée interdite par le propriétaire', 150: 'lecture intégrée interdite ou contrôle anti-robot', 2: 'identifiant invalide', 5: 'erreur du lecteur' }[e && e.data] || 'inconnue') + '). Essaie un autre lien.'); feed('📺 Vidéo non lisible ici.'); } } });
     return;
   }
   if (!SV.ready) return; svStatus('Chargement de la vidéo…');
@@ -1051,7 +1051,7 @@ window.__vc = { sv: function () { svApply(); }, svsize: function () { return SV.
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 29, busy = false;
+  var BUILD = 30, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
