@@ -19,6 +19,7 @@ button.on{background:#7a1f16;border-color:#c0392b}input{background:#15110e;color
 <p style="font-size:13px;color:#bbb;margin:0 0 6px">1) Sur ton PC, ouvre la page diffuseur du direct et partage ton écran ou ton mix. 2) Ici, clique « Montrer le direct dans le club » : les joueurs voient le direct dans la bande du haut. Gratuit (WebRTC + Supabase). Limite : chaque spectateur reçoit un flux depuis ton PC, donc la capacité dépend de ta connexion montante (non mesurée ici).</p>
 <a style="color:#12c8b8;font-size:14px" href="https://zzzzz-games.github.io/live/direct/host/" target="_blank" rel="noopener noreferrer">Ouvrir la page diffuseur (PC)</a><br>
 <button id="stOn">Montrer le direct dans le club</button><button id="stOff">Cacher le direct</button>
+<div id="diag" style="font-size:13px;margin:6px 0"></div><div id="tpv" style="width:200px"><div id="tpv0"></div></div>
 <h2>Bandeau défilant (tout en haut)</h2><input id="mqt" maxlength="140" placeholder="Texte qui défile"><button id="mqB">Appliquer</button>
 <h2>Annonce à tout le club</h2><input id="ban" maxlength="100" placeholder="Message"><button id="banB">Envoyer</button>
 <h2>Prix du bar (⚡)</h2><div id="prices"></div><button id="prB">Appliquer les prix</button>
@@ -28,7 +29,7 @@ button.on{background:#7a1f16;border-color:#c0392b}input{background:#15110e;color
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
-<script src="auth.js?v=29"></script><script src="world.js?v=29"></script>
+<script src="auth.js?v=30"></script><script src="world.js?v=30"></script>
 <script>
 var SUPA_URL='https://yascqopdkfglhslbnbmw.supabase.co',SUPA_KEY='sb_publishable_m2IiCyaE3hcW77y4ZNZOew_OwkZESAI';
 var ROOM='vueclub-beta-v1';try{var rq=new URLSearchParams(location.search).get('room');if(rq&&/^[a-z0-9]{3,12}$/.test(rq))ROOM='vueclub-t-'+rq;}catch(e){}
@@ -63,7 +64,16 @@ function sendState(){send('state',S)}
   $('scrC').onclick=function(){S.screen='';$('scr').value='';send('screen',{screen:''});log('Écran effacé')};
   $('vidB').onclick=function(){var v=($('vid').value||'').trim(),m=v.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/)||(/^[A-Za-z0-9_-]{11}$/.test(v)?[0,v]:null);if(!m){log('Lien invalide');return}S.video=m[1];S.vt0=Date.now();send('video',{v:S.video,t0:S.vt0});log('Vidéo lancée')};
   $('vidT').onclick=function(){S.video='testpattern';S.vt0=Date.now();send('video',{v:S.video,t0:S.vt0});log('Mire de test lancée : elle doit apparaître en haut du club en quelques secondes')};
-  $('vidY').onclick=function(){S.video='jNQXAC9IVRw';S.vt0=Date.now();send('video',{v:S.video,t0:S.vt0});log('Vidéo YouTube d\'essai lancée')};
+  $('vidY').onclick=function(){S.video='dQw4w9WgXcQ';S.vt0=Date.now();send('video',{v:S.video,t0:S.vt0});log('Vidéo YouTube d\'essai envoyée au club. Diagnostic ci-dessous (dans ce navigateur) :');ytDiag('dQw4w9WgXcQ')};
+  var DIAG={100:'vidéo introuvable ou privée',101:'le propriétaire interdit la lecture intégrée',150:'le propriétaire interdit la lecture intégrée (ou YouTube demande de prouver que tu n\'es pas un robot)',2:'identifiant de vidéo invalide',5:'erreur du lecteur HTML5 du navigateur'};
+  var DP=null,dpT=0;
+  function ytDiag(id){var d=$('diag');d.style.color='#e8dcc8';d.textContent='Test en cours…';clearTimeout(dpT);
+    if(!window.YT||!YT.Player){d.style.color='#ff6b6b';d.textContent='ÉCHEC : le script YouTube ne s\'est pas chargé dans ce navigateur. Cause probable : Brave Shields / bloqueur de pub / réseau. Désactive le bouclier pour ce site (icône Brave dans la barre d\'adresse) puis recharge.';return}
+    dpT=setTimeout(function(){if(d.textContent==='Test en cours…'){d.style.color='#ffb347';d.textContent='Pas de lecture après 12 s : la lecture automatique est probablement bloquée (Brave : Shields ou réglage Médias > lecture auto). Touche la petite vidéo ci-dessous pour la lancer ; si elle joue, l\'intégration marche.'}},12000);
+    var cfg={videoId:id,playerVars:{autoplay:1,mute:1,playsinline:1,controls:1},events:{onReady:function(e){try{e.target.mute();e.target.playVideo()}catch(x){}},onStateChange:function(e){if(e.data===1){clearTimeout(dpT);d.style.color='#7bd62a';d.textContent='OK : la vidéo est lisible dans ce navigateur. Si elle ne s\'affiche pas dans le club, c\'est un problème côté jeu : dis-le.'}},onError:function(e){clearTimeout(dpT);d.style.color='#ff6b6b';d.textContent='ERREUR YouTube code '+e.data+' : '+(DIAG[e.data]||'inconnue')+'. Essaie une autre vidéo.'}}};
+    if(DP){try{DP.destroy()}catch(x){}DP=null;$('tpv').innerHTML='<div id="tpv0"></div>'}
+    DP=new YT.Player('tpv0',{width:200,height:112,videoId:cfg.videoId,playerVars:cfg.playerVars,events:cfg.events});
+  }
   $('vidC').onclick=function(){S.video='';S.vt0=0;send('video',{v:'',t0:0});log('Vidéo arrêtée')};
   $('stOn').onclick=function(){S.stream={on:true};send('stream',S.stream);log('Direct affiché dans le club')};
   $('stOff').onclick=function(){S.stream={on:false};send('stream',S.stream);log('Direct caché')};
