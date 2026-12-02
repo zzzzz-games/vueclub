@@ -22,11 +22,11 @@ var WALLS = [
   [1100,1500,60,60],[1440,1500,60,60]
 ];
 var SOFAS = [
-  {x:1960,y:70,w:200,h:60,ang:0,col:'#6a1fb0'},{x:2260,y:70,w:200,h:60,ang:0,col:'#b01f8a'},
-  {x:2480,y:200,w:50,h:200,ang:1,col:'#1f6ab0'},{x:1960,y:510,w:200,h:60,ang:0,col:'#6a1fb0'},
-  {x:80,y:1560,w:200,h:60,ang:0,col:'#1f8ab0'},{x:80,y:1200,w:60,h:200,ang:1,col:'#b01f6a'},
-  {x:350,y:1200,w:200,h:60,ang:0,col:'#6a1fb0'},{x:900,y:1620,w:200,h:60,ang:0,col:'#b01f8a'},
-  {x:1500,y:1620,w:200,h:60,ang:0,col:'#1f6ab0'}
+  {x:1960,y:70,w:200,h:60,ang:0,col:'#1e3a34'},{x:2260,y:70,w:200,h:60,ang:0,col:'#3f2e18'},
+  {x:2480,y:200,w:50,h:200,ang:1,col:'#1f2e3f'},{x:1960,y:510,w:200,h:60,ang:0,col:'#1e3a34'},
+  {x:80,y:1560,w:200,h:60,ang:0,col:'#1f2e3f'},{x:80,y:1200,w:60,h:200,ang:1,col:'#3f2e18'},
+  {x:350,y:1200,w:200,h:60,ang:0,col:'#1e3a34'},{x:900,y:1620,w:200,h:60,ang:0,col:'#3f2e18'},
+  {x:1500,y:1620,w:200,h:60,ang:0,col:'#1f2e3f'}
 ];
 var SEATS = [];
 SOFAS.forEach(function(s){
@@ -41,6 +41,8 @@ SOFAS.forEach(function(s){
   if (s.ang===0) WALLS.push(s.y>800 ? [s.x,s.y+s.h-14,s.w,14] : [s.x,s.y,s.w,14]);
   else WALLS.push(s.x>1000 ? [s.x+s.w-14,s.y,14,s.h] : [s.x,s.y,14,s.h]);
 });
+var COLUMNS = [[770,760,80],[1750,770,80],[400,800,90],[760,1260,100],[1700,1260,100],[2120,780,90]];
+COLUMNS.forEach(function(c){ WALLS.push([c[0],c[1],c[2],c[2]]); });
 var DANCE = {x:900,y:420,w:800,h:680};
 var STAGE = {x:1000,y:40,w:600,h:290};
 var VIP = {x:1920,y:40,w:640,h:560};
