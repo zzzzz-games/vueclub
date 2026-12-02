@@ -94,3 +94,13 @@ button:active{background:#333}
 .fl i{font:italic 900 24px Arial,sans-serif;-webkit-text-stroke:1px #111}
 .fl span{font:700 11px Arial,sans-serif}
 .f1{background:#ffd400}.f2{background:#7bd62a;transform:rotate(2deg)}.f3{background:#12c8b8}
+
+/* v31 pixel UI */
+h1{font-family:"Press Start 2P",monospace;font-size:26px;letter-spacing:2px}
+button,.card,#top,#prompt,.panel,input{border-radius:0!important;font-family:"Courier New",ui-monospace,monospace;font-weight:700}
+button{box-shadow:3px 3px 0 #000;border:2px solid #ffd400}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.card{border:3px solid #ffd400;box-shadow:6px 6px 0 #000;background:#0b0b14ee}
+.big{background:#ff3ea5;color:#0a0a12;border:3px solid #0a0a12;box-shadow:4px 4px 0 #ffd400}
+#top,#prompt,.panel{border:2px solid #12c8b8;box-shadow:3px 3px 0 #000}
+.sw{border-radius:0!important}
