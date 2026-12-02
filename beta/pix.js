@@ -43,7 +43,7 @@ var VCPIX = (function () {
       }
     }
     function plot(dx, dy, color, sz) { g.fillStyle = color; for (var k = 0; k < px.length; k++) g.fillRect((px[k][0] + dx) * u, (px[k][1] + dy) * u, s * u * (sz || 1), s * u * (sz || 1)); }
-    if (o.glow) { g.save(); g.globalAlpha = 0.22; for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) if (Math.abs(a) + Math.abs(b) >= 2 && Math.abs(a) + Math.abs(b) <= 3) plot(a, b, o.glow); g.restore(); }
+    if (false) { g.save(); g.globalAlpha = 0.22; for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) if (Math.abs(a) + Math.abs(b) >= 2 && Math.abs(a) + Math.abs(b) <= 3) plot(a, b, o.glow); g.restore(); }
     if (o.out) { var t = Math.max(1, Math.round(s / 2)); for (var a2 = -t; a2 <= t; a2++) for (var b2 = -t; b2 <= t; b2++) if (a2 || b2) plot(a2, b2, o.out); }
     if (o.shadow) plot(1, 1, o.shadow);
     plot(0, 0, col);
@@ -73,7 +73,7 @@ var VCPIX = (function () {
     function bevelBox(ax, ay, aw, ah, fill, hi, lo) { r(ax, ay, aw, ah, fill); r(ax, ay, aw, 1, hi); r(ax, ay, 1, ah, hi); r(ax, ay + ah - 1, aw, 1, lo); r(ax + aw - 1, ay, 1, ah, lo); }
     function outline(ax, ay, aw, ah, col) { r(ax, ay, aw, 1, col); r(ax, ay + ah - 1, aw, 1, col); r(ax, ay, 1, ah, col); r(ax + aw - 1, ay, 1, ah, col); }
     function neonLine(x, y, w, h, col, thick) { var ax = A(x), ay = A(y), aw = A(w), ah = A(h), t = thick || 1;
-      a(0.25, col, function () { r(ax - 1, ay - 1, aw + 2, ah + 2, col); r(ax - 2, ay - 2, aw + 4, ah + 4, col); }); a(1, col, function () { }); r(ax, ay, aw, ah, P.ink);
+      r(ax, ay, aw, ah, P.ink);
       r(ax, ay, aw, t, col); r(ax, ay + ah - t, aw, t, col); r(ax, ay, t, ah, col); r(ax + aw - t, ay, t, ah, col); }
     function neonText(txt, x, y, sc, col, ot) { if (y < 1790) return; text(g, txt, x / 4, y / 4, sc, col, 1, { glow: col, out: ot || P.ink }); }
     function brickWall(x, y, w, h) {
@@ -94,7 +94,7 @@ var VCPIX = (function () {
     tiles(STAGE.x, STAGE.y, STAGE.w, STAGE.h, '#23262c', '#1c1f24', '#101216', 10, ['#2d3139', '#0c0d10']);
     (function () { var ax = A(STAGE.x), ay = A(STAGE.y), aw = A(STAGE.w), ah = A(STAGE.h); for (var i = 0; i < aw; i++) for (var k = 0; k < 3; k++) { var col = ((i + k) >> 1) & 1 ? P.y : P.ink; r(ax + i, ay + ah - 3 + k, 1, 1, col); } for (var j = 0; j < ah; j++) for (var k2 = 0; k2 < 2; k2++) { var c3 = ((j + k2) >> 1) & 1 ? P.y : P.ink; r(ax + k2, ay + j, 1, 1, c3); r(ax + aw - 1 - k2, ay + j, 1, 1, c3); } })();
     /* piste */
-    (function () { var ax = A(DANCE.x), ay = A(DANCE.y), aw = A(DANCE.w), ah = A(DANCE.h); r(ax, ay, aw, ah, P.n0); for (var i = 0; i < aw; i += 5) r(ax + i, ay, 1, ah, P.n1); for (var j = 0; j < ah; j += 5) r(ax, ay + j, aw, 1, P.n1); neonLine(DANCE.x, DANCE.y, DANCE.w, DANCE.h, P.p, 1); })();
+    
     /* VIP: moquette rouge + liseres or */
     (function () { var ax = A(VIP.x), ay = A(VIP.y), aw = A(VIP.w), ah = A(VIP.h); for (var j = 0; j < ah; j += 5) for (var i = 0; i < aw; i += 5) { r(ax + i, ay + j, 5, 5, ((i / 5 + j / 5) & 1) ? P.red1 : P.red0); r(ax + i + 2, ay + j + 2, 1, 1, P.red2); } for (var n = 0; n < aw; n += 3) { r(ax + n, ay + 4, 1, 1, P.gold); r(ax + n, ay + ah - 5, 1, 1, P.gold); } neonLine(VIP.x, VIP.y, VIP.w, VIP.h, P.g, 1); })();
     /* toilettes: carrelage clair */
