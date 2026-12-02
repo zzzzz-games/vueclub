@@ -236,8 +236,8 @@ $('chatBtn').onclick = function () { openChat($('chatPanel').classList.contains(
 $('fxBtn').onclick = function () { fx = fx ? 0 : 1; $('fxBtn').style.opacity = fx ? 1 : 0.5; };
 function openChat(open) { var p = $('chatPanel'); if (open) { p.classList.remove('hidden'); setTimeout(function () { $('chatIn').focus(); }, 30); } else { p.classList.add('hidden'); $('chatIn').blur(); } }
 function cycleDance() {
-  if (me.q) return; me.dance = (me.dance + 1) % 5; if (me.dance && me.sit >= 0) me.sit = -1;
-  $('danceBtn').textContent = me.dance ? '💃 Danse ' + me.dance + '/4' : '💃 Danser'; sendPos(true);
+  if (me.q) return; me.dance = (me.dance + 1) % (ND + 1); if (me.dance && me.sit >= 0) me.sit = -1;
+  $('danceBtn').textContent = me.dance ? '💃 Danse ' + me.dance + '/' + ND : '💃 Danser'; sendPos(true);
 }
 function doEmote(e) { emoteMe = { e: e, until: now() + 3500 }; net('em', { i: myId, e: e }); }
 function now() { return performance.now(); }
@@ -295,6 +295,27 @@ function logChat(n, t, sys, self) {
 
 function feed(t) { var d = document.createElement('div'); d.textContent = t; var f = $('feed'); f.appendChild(d); while (f.children.length > 5) f.removeChild(f.firstChild); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 9000); }
 
+
+/* ---------- danse tactile: tap = danse suivante (immediat), double tap = enchainement signature, appui long = groove continu ---------- */
+(function () {
+  var dn = null, lastTap = 0, holdT = 0;
+  function setDance(n) { if (me.q || me.dj) return; me.dance = n; if (me.sit >= 0) me.sit = -1; $('danceBtn').textContent = n ? '\uD83D\uDC83 Danse ' + n + '/' + ND : '\uD83D\uDC83 Danser'; sendPos(true); }
+  function onPlayer(e) { var wx = (e.clientX - vw / 2) / zoom + camR.x, wy = (e.clientY - vh / 2) / zoom + camR.y, hit = false; Object.keys(remotes).forEach(function (id) { var r = remotes[id]; if (Math.hypot(r.x - wx, r.y - wy) < 34) hit = true; }); return hit; }
+  cv.addEventListener('pointerdown', function (e) {
+    if (!started || me.q || dn) return;
+    dn = { id: e.pointerId, t: performance.now(), x: e.clientX, y: e.clientY, moved: false, held: false, panel: !!window.__panelWasOpen, onP: onPlayer(e) };
+    clearTimeout(holdT); holdT = setTimeout(function () { if (dn && !dn.moved && !dn.panel && !dn.onP) { dn.held = true; if (me.dance !== 1) setDance(1); } }, 450);
+  });
+  cv.addEventListener('pointermove', function (e) { if (dn && e.pointerId === dn.id && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 12) dn.moved = true; });
+  function up(e) {
+    if (!dn || e.pointerId !== dn.id) return; var d = dn; dn = null; clearTimeout(holdT);
+    if (e.type === 'pointercancel' || d.moved || d.held || d.panel || d.onP || me.q || performance.now() - d.t > 300) return;
+    var t = performance.now();
+    if (t - lastTap < 350) { lastTap = 0; setDance(12); return; }
+    lastTap = t; var n; do { n = 1 + Math.floor(Math.random() * 11); } while (n === me.dance); setDance(n);
+  }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+})();
 /* ---------- moderation ---------- */
 var sel = null;
 cv.addEventListener('pointerdown', function (e) {
@@ -370,7 +391,7 @@ function onPos(p) {
   var r = remotes[p.i], full = p.n !== undefined;
   if (!r) { if (!full) return; r = remotes[p.i] = { x: +p.x, y: +p.y, face: +p.f || 0, buf: [], n: '?', c: COLORS[0], q: 0 }; }
   var t = now(); r.last = t; r.tf = +p.f || 0;
-  if (full) { r.n = String(p.n).slice(0, 14); r.c = COLORS.indexOf(p.c) >= 0 ? p.c : COLORS[0]; r.dance = p.d | 0; r.sit = p.s ? 1 : 0; r.dj = !!p.j; r.drink = String(p.r || '').slice(0, 4); r.q = +p.q || 0; }
+  if (full) { r.n = String(p.n).slice(0, 14); r.c = COLORS.indexOf(p.c) >= 0 ? p.c : COLORS[0]; r.dance = Math.max(0, Math.min(12, p.d | 0)); r.sit = p.s ? 1 : 0; r.dj = !!p.j; r.drink = String(p.r || '').slice(0, 4); r.q = +p.q || 0; }
   r.buf.push([t, +p.x, +p.y]); if (r.buf.length > 14) r.buf.shift();
   if (r.sit || (r.q && !full)) { /* seated or queued: keep buffer, still interpolated */ }
 }
@@ -509,19 +530,42 @@ setInterval(ambTick, 300);
 /* ---------- drawing ---------- */
 var SKIN = ['#f1c9a5', '#d9a273', '#a86c45', '#6b4128'], HAIR = ['#1a1a1a', '#5a3318', '#e6c35c', '#c0392b', '#8e44ad', '#2c3e50'];
 function hashI(s, n) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % n; }
+var ND = 12, DST = {};
+function dparams(d, ph, tm, o) {
+  var s = Math.sin(ph), a = Math.abs(s), P = { by: 0, sx: 0, aL: 0, aR: 0, lL: 0, lR: 0, sc: 1, tilt: 0, spin: 0, rip: 0 };
+  switch (d) {
+    case 1: P.by = s * 2.5; P.aL = P.aR = s; P.lL = P.lR = 1; break;
+    case 2: P.spin = 5.5; P.aL = P.aR = 1; P.lL = P.lR = 1; break;
+    case 3: P.sx = Math.sin(ph * 0.8) * 5; P.aL = Math.sin(ph * 1.6); P.aR = -P.aL; P.lL = P.lR = 1; break;
+    case 4: P.by = -a * 5; P.sc = 1 + a * 0.08; P.aL = P.aR = 1 + s; P.lL = P.lR = 1; P.rip = 1; break;
+    case 5: P.by = -a * 7; P.sc = 1 + (1 - a) * 0.07; P.aL = P.aR = 0.5; P.lL = P.lR = 0.3; P.rip = 1; break;
+    case 6: P.tilt = Math.sin(ph * 2) * 0.3; P.by = Math.abs(Math.sin(ph * 2)) * 3; P.aL = P.aR = 0.2; P.rip = 1; break;
+    case 7: P.sx = Math.sin(ph * 0.5) * 8; P.tilt = Math.sin(ph * 0.5) * 0.12; P.by = Math.sin(ph * 2) * 1.5; P.aL = 1 + s; P.aR = -0.3; P.lL = 1.2; P.lR = 0.2; break;
+    case 8: var k = Math.floor(tm * 0.5 + o) % 3;
+      if (k === 0) { P.aL = P.aR = 1.2; P.lL = P.lR = 1.6; } else if (k === 1) { P.aL = 1; P.lL = 1.7; P.sx = 4; P.tilt = 0.12; } else { P.by = 4; P.sc = 0.92; P.aL = P.aR = 1.5; P.lL = P.lR = 0.2; } break;
+    case 9: P.sx = Math.sin(ph * 0.4) * 3; P.by = Math.sin(ph * 0.8) * 1.2; P.aL = P.aR = 0.6 * Math.sin(ph * 0.4); P.lL = P.lR = 0.6; break;
+    case 10: P.by = Math.sin(ph * 2) * 3; P.sx = s * 3; P.tilt = s * 0.1; P.aL = Math.sin(ph * 2); P.aR = Math.cos(ph * 2); P.lL = P.lR = 1; break;
+    case 11: P.by = -Math.pow(Math.max(0, s), 6) * 8; P.sx = Math.sin(ph * 0.5) * 2; P.aL = Math.sin(ph * 0.5) * 1.5; P.aR = -P.aL; P.lL = P.lR = 1; P.rip = 1; break;
+    case 12: var seq = [2, 5, 7, 10, 11, 6, 8, 4], sg = seq[Math.floor(tm / 1.6 + o) % seq.length]; P = dparams(sg, ph, tm, o); P.rip = 1; break;
+  }
+  return P;
+}
 function drawAvatar(g, p, id, t) {
-  var x = p.x, y = p.y, sit = !!p.sitting, d = p.dance | 0, ph = t * 7 + hashI(id, 10), by = 0, sc = 1, ang = p.face + Math.PI / 2, arm = 0, spin = 0;
+  var x = p.x, y = p.y, sit = !!p.sitting, d = p.dance | 0, ang = p.face + Math.PI / 2;
   if (p.dj) d = 4;
-  if (d === 1) { by = Math.sin(ph) * 2.5; arm = Math.sin(ph); }
-  else if (d === 2) { spin = ph * 0.8; arm = 1; }
-  else if (d === 3) { x += Math.sin(ph * 0.8) * 5; arm = Math.sin(ph * 1.6); }
-  else if (d === 4) { by = -Math.abs(Math.sin(ph)) * 5; sc = 1 + Math.abs(Math.sin(ph)) * 0.08; arm = 1 + Math.sin(ph); }
+  var tm = performance.now() / 1000, S = DST[id] || (DST[id] = { by: 0, sx: 0, aL: 0, aR: 0, lL: 0, lR: 0, sc: 1, tilt: 0, spin: 0, sa: 0, t: tm, off: hashI(id, 10) * 0.12 });
+  var dt = Math.min(0.05, tm - S.t); S.t = tm;
+  var ph = tm * (playing ? 13 : 7) + S.off * 5, T = sit ? dparams(0, 0, tm, 0) : dparams(d, ph, tm, S.off), kk = 1 - Math.exp(-dt * 16);
+  ['by', 'sx', 'aL', 'aR', 'lL', 'lR', 'sc', 'tilt', 'spin'].forEach(function (n) { S[n] += (T[n] - S[n]) * kk; });
+  S.sa += S.spin * dt; if (T.spin === 0) { var nr = Math.round(S.sa / (2 * Math.PI)) * 2 * Math.PI; S.sa += (nr - S.sa) * kk; }
+  x += S.sx; var by = S.by, sc = S.sc, spin = S.sa + S.tilt, ph1 = ph + 1;
+  if (!sit && T.rip && fx) { var rr = (ph / (2 * Math.PI)) % 1; g.save(); g.strokeStyle = 'rgba(217,130,43,' + (0.5 * (1 - rr)).toFixed(2) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(p.x, p.y + 8, 12 + rr * 30, 5 + rr * 12, 0, 0, 6.283); g.stroke(); g.restore(); }
   g.save(); g.translate(x, y);
   g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(-13, 2, 26, 9);
   g.translate(0, by); g.scale(sc, sc); g.rotate(ang + spin);
   var col = p.c || '#fff', skin = SKIN[hashI(id, 4)];
-  var hx = 17 + 6 * arm, hy = 0 - (d ? 6 + 4 * Math.sin(ph + 1) : 0);
-  g.fillStyle = skin; g.fillRect(-hx - 4, hy - 4, 8, 8); g.fillRect(hx - 4, (d === 3 ? hy + 5 * arm : hy) - 4, 8, 8);
+  var hxL = 17 + 6 * S.aL, hxR = 17 + 6 * S.aR, hyL = -S.lL * (6 + 4 * Math.sin(ph1)), hyR = -S.lR * (6 + 4 * Math.sin(ph1 + 0.7));
+  g.fillStyle = skin; g.fillRect(-hxL - 4, hyL - 4, 8, 8); g.fillRect(hxR - 4, hyR - 4, 8, 8);
   g.fillStyle = col; g.fillRect(-15, sit ? -8 : -9, 30, sit ? 16 : 18);
   g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(-15, sit ? -8 : -9, 30, 4);
   g.fillStyle = skin; g.fillRect(-9, -9, 18, 18);
@@ -674,7 +718,7 @@ window.__vc = { me: me, remotes: remotes };
   });
   addEventListener('keydown', function (e) { if (e.key === 'Escape' && closeTop()) e.preventDefault(); });
   document.addEventListener('pointerdown', function (e) {
-    if (!stack.length) return; var t = e.target;
+    window.__panelWasOpen = stack.length > 0; if (!stack.length) return; var t = e.target;
     if (t.closest && (t.closest('.panel') || t.closest('#btns') || t.closest('#top'))) return;
     closeTop();
   }, true);
@@ -684,7 +728,7 @@ window.__vc = { me: me, remotes: remotes };
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 13, busy = false;
+  var BUILD = 14, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
