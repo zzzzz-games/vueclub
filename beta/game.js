@@ -540,7 +540,7 @@ if (DECKS) {
   setInterval(function () { $('djCtlB').classList.toggle('hidden', !me.dj); }, 1000);
 }
 /* ---------- regie (Diffuseur): commandes signees ECDSA, verifiees par chaque client. Sans cle valide: tout est refuse (fail-closed). ---------- */
-var CLUB = { scene: 'auto', screen: '' }, admSeen = {}, admLastTs = {}, admBusy = Promise.resolve();
+var CLUB = { scene: 'auto', screen: '', video: '', vt0: 0 }, admSeen = {}, admLastTs = {}, admBusy = Promise.resolve();
 var CLUB_SCENES = ['auto', 'blackout', 'red', 'amber', 'strobe', 'max'];
 function onAdmin(p) {
   if (!p || typeof p.c !== 'string' || typeof p.s !== 'string' || typeof p.n !== 'string' || typeof p.sig !== 'string' || p.s.length > 1200 || p.n.length > 40 || p.sig.length > 200) return;
@@ -558,6 +558,7 @@ function onAdmin(p) {
 function applyAdmin(c, a) {
   if (c === 'state' || c === 'scene') { if (CLUB_SCENES.indexOf(a.scene) >= 0) CLUB.scene = a.scene; }
   if (c === 'state' || c === 'screen') { if (typeof a.screen === 'string') CLUB.screen = a.screen.slice(0, 40); }
+  if (c === 'state' || c === 'video') { var vv = typeof a.v === 'string' ? a.v : (typeof a.video === 'string' ? a.video : null); if (vv !== null && (vv === '' || /^[A-Za-z0-9_-]{11}$/.test(vv)) && vv !== CLUB.video) { CLUB.video = vv; var t0 = +(a.t0 || a.vt0); CLUB.vt0 = isFinite(t0) && t0 > 0 ? Math.min(t0, Date.now()) : Date.now(); svApply(); } }
   if (c === 'state' || c === 'prices') {
     if (Array.isArray(a.prices)) { var ch2 = false; a.prices.slice(0, DRINKS.length).forEach(function (v, i) { v = +v; if (isFinite(v) && v >= 0 && v <= 999 && DRINKS[i].p !== Math.round(v)) { DRINKS[i].p = Math.round(v); ch2 = true; } }); if (ch2) renderDrinks(); }
   }
@@ -702,8 +703,37 @@ function drawLabel(g, p, t) {
   }
   if (p.emote && p.emote.until > t) { var k = (p.emote.until - t) / 3500; g.font = '26px Arial'; g.globalAlpha = Math.min(1, k * 2); g.fillText(p.emote.e, p.x, yy - 6 - (1 - k) * 16); g.globalAlpha = 1; }
 }
+
+/* ---------- ecran geant video (beta): YouTube muet, synchronise sur l'heure de lancement donnee par la regie ---------- */
+var SV = { p: null, ready: false, wrap: null, inner: null, shown: false, playingNow: null };
+function svInit() {
+  if (SV.wrap) return; var w = document.createElement('div'); w.id = 'scrvid';
+  w.style.cssText = 'position:fixed;left:0;top:0;width:400px;height:110px;overflow:hidden;pointer-events:none;z-index:1;display:none;transform-origin:0 0;background:#000;box-shadow:0 0 30px rgba(217,164,65,.45)';
+  var i = document.createElement('div'); i.style.cssText = 'position:absolute;left:0;top:-57px;width:400px;height:225px'; var t = document.createElement('div'); t.id = 'svp'; i.appendChild(t); w.appendChild(i);
+  document.body.insertBefore(w, $('cv2')); SV.wrap = w; SV.inner = i;
+}
+function svOffset() { return Math.max(0, (Date.now() - CLUB.vt0) / 1000); }
+function svApply() {
+  svInit();
+  if (!CLUB.video) { SV.wrap.style.display = 'none'; SV.shown = false; if (SV.ready) { try { SV.p.stopVideo(); } catch (e) {} } return; }
+  if (!window.YT || !YT.Player) { setTimeout(svApply, 1000); return; }
+  if (!SV.p) {
+    SV.p = new YT.Player('svp', { width: 400, height: 225, playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, modestbranding: 1, origin: location.origin },
+      events: { onReady: function () { SV.ready = true; try { SV.p.mute(); } catch (e) {} svApply(); }, onStateChange: function (e) { if (e.data === 0 && CLUB.video) { CLUB.vt0 = Date.now(); try { SV.p.seekTo(0, true); SV.p.playVideo(); } catch (x) {} } }, onError: function () { SV.err = 1; } } });
+    return;
+  }
+  if (!SV.ready) return; SV.err = 0;
+  try { SV.p.loadVideoById({ videoId: CLUB.video, startSeconds: svOffset() }); SV.p.mute(); } catch (e) {}
+}
+function svPlace() {
+  if (!SV.wrap) return;
+  var on = !!CLUB.video, x = vw / 2 + (1100 - camR.x) * zoom, y = vh / 2 + (44 - camR.y) * zoom, vis = on && x < vw && x + 400 * zoom > 0 && y < vh && y + 110 * zoom > 0;
+  if (vis) { SV.wrap.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + zoom.toFixed(3) + ')'; }
+  if (vis !== SV.shown) { SV.shown = vis; SV.wrap.style.display = vis ? 'block' : 'none'; if (SV.ready) { try { vis ? SV.p.playVideo() : SV.p.pauseVideo(); } catch (e) {} } }
+}
 var beat = 0;
 function draw(t, dt) {
+  try { svPlace(); } catch (e) {}
   var ts = t / 1000, inten = CLUB.scene === 'blackout' ? 0.04 : CLUB.scene === 'max' ? 1.15 : (cur && playing) ? 1 : 0.45, bp = (ts * 124 / 60) % 1; beat = Math.pow(1 - bp, 3) * inten;
   camR.x = Math.round(cam.x / 2) * 2; camR.y = Math.round(cam.y / 2) * 2;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#030303'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -818,7 +848,7 @@ function startGame() {
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
-window.__vc = { me: me, remotes: remotes, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale(), decks: DECKS, xf: XF, curB: curB ? curB.vid : null, ytBReady: ytBReady }; } };
+window.__vc = { club: CLUB, me: me, remotes: remotes, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale(), decks: DECKS, xf: XF, curB: curB ? curB.vid : null, ytBReady: ytBReady }; } };
 /* ---------- gestionnaire central des fenetres: un seul ouvert, bouton X, Echap, clic hors fenetre ---------- */
 (function () {
   var IDS = ['emoPanel', 'drinkPanel', 'chatPanel', 'musicPanel', 'help', 'pmenu'], stack = [];
@@ -848,7 +878,7 @@ window.__vc = { me: me, remotes: remotes, metrics: function () { return JSON.par
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 21, busy = false;
+  var BUILD = 22, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
