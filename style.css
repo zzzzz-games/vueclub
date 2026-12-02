@@ -57,3 +57,12 @@ button:active{background:#d9822b33}
 .bface{font-size:44px}.bq{font-size:17px;min-height:44px;margin:6px 0}
 #ba{display:flex;flex-direction:column;gap:8px}
 #coins{color:#ffd32a}
+.panel{animation:pin .14s ease-out}
+@keyframes pin{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+#musicPanel,#help{animation:none}
+.xbtn{position:absolute;top:4px;right:4px;width:42px;height:42px;min-width:40px;min-height:40px;border-radius:50%;border:1px solid #d9822b;background:#2a0f0a;color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center}
+.xbtn:active{background:#a82a1f}
+.panel{padding-top:10px}
+#chatPanel,#musicPanel,#help{padding-right:52px}
+#emoPanel,#drinkPanel,#pmenu{padding-top:50px;min-width:150px}
+#helpClose{display:none}
