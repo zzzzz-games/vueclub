@@ -340,7 +340,8 @@ function onReport(p) {
 /* ---------- network (light packets, interpolated) ---------- */
 var sb = null, ch = null, online = false, djId = null, lastSent = 0, lastFull = 0, lastSig = '', joinTries = 0;
 function setNet(ok) { online = ok; var n = $('net'); n.className = 'net ' + (ok ? 'ok' : 'bad'); n.title = ok ? 'Connecté' : 'Reconnexion…'; }
-function net(ev, p) { if (ch && online) { try { ch.send({ type: 'broadcast', event: ev, payload: p }); } catch (e) {} } }
+var M = { rx: 0, tx: 0, frames: 0, slow: 0, rejoin: 0, last: { rx: 0, tx: 0, frames: 0, t: 0 }, fps: 0, rxs: 0, txs: 0, worst: 0 };
+function net(ev, p) { M.tx++; if (ch && online) { try { ch.send({ type: 'broadcast', event: ev, payload: p }); } catch (e) {} } }
 var known = {}, rejoinT = 0;
 var RATE = { p: [40, 40], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], m: [4, 6], ask: [2, 4], np: [8, 30] }, buckets = {}, netErr = 0, netDrop = 0;
 function allow(ev, id) { // seau a jetons par emetteur et par evenement (anti-flood)
@@ -349,7 +350,7 @@ function allow(ev, id) { // seau a jetons par emetteur et par evenement (anti-fl
   b.n = Math.min(r[1], b.n + (t - b.t) / 1000 * r[0]); b.t = t;
   if (b.n < 1) { netDrop++; return false; } b.n -= 1; return true;
 }
-function on(ev, f) { ch.on('broadcast', { event: ev }, function (m) { try { var p = m && m.payload; if (p !== undefined && p !== null && typeof p !== 'object') return; if (!allow(ev, (p && typeof p.i === 'string' ? p.i.slice(0, 40) : '?'))) return; f(m); } catch (e) { netErr++; } }); }
+function on(ev, f) { ch.on('broadcast', { event: ev }, function (m) { M.rx++; try { var p = m && m.payload; if (p !== undefined && p !== null && typeof p !== 'object') return; if (!allow(ev, (p && typeof p.i === 'string' ? p.i.slice(0, 40) : '?'))) return; f(m); } catch (e) { netErr++; } }); }
 function join() {
   if (!window.supabase) { setNet(false); setTimeout(join, 2000); return; }
   if (!sb) sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
@@ -393,7 +394,7 @@ function join() {
   });
   ch.subscribe(function (status) {
     if (status === 'SUBSCRIBED') { joinTries = 0; setNet(true); track(); sendPos(true); setTimeout(function () { net('ask', {}); }, 800); }
-    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { setNet(false); if (!rejoinT) { joinTries++; var dl = Math.min(15000, 1500 * Math.pow(1.6, joinTries - 1)); rejoinT = setTimeout(function () { rejoinT = 0; join(); }, dl * (0.7 + Math.random() * 0.6)); } }
+    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { setNet(false); if (!rejoinT) { joinTries++; M.rejoin++; var dl = Math.min(15000, 1500 * Math.pow(1.6, joinTries - 1)); rejoinT = setTimeout(function () { rejoinT = 0; join(); }, dl * (0.7 + Math.random() * 0.6)); } }
   });
 }
 var ghostT = setInterval(function () { var t = now(); Object.keys(remotes).forEach(function (id) { if (t - (remotes[id].last || 0) > 12000) delete remotes[id]; }); var sv = djStale(); if (sv !== lastStale) { lastStale = sv; refreshMusicUI(); } }, 2000); // joueurs fantomes: plus aucun paquet depuis 12 s
@@ -510,6 +511,24 @@ function applyAdmin(c, a) {
   if (c === 'state' || c === 'banner') { if (typeof a.banner === 'string' && a.banner && a.banner !== CLUB.banner) { CLUB.banner = a.banner.slice(0, 100); feed('📢 ' + CLUB.banner); logChat('', '📢 ' + CLUB.banner, true); } }
   if (c === 'djoff' && me.dj) toggleDJ();
 }
+
+/* ---------- metriques in-app (touche 5 fois le compteur de joueurs, ou ?debug=1). Objectifs (SLO): >=30 fps, 0 erreur, 0 rejet, <=2 reconnexions/10 min ---------- */
+(function () {
+  var box = document.createElement('div'); box.id = 'metrics'; box.className = 'hidden';
+  box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;background:rgba(0,0,0,.78);color:#e8dcc8;font:11px/1.4 monospace;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre';
+  document.body.appendChild(box); var shown = false, taps = [];
+  function show(v) { shown = v; box.classList.toggle('hidden', !v); }
+  try { if (new URLSearchParams(location.search).get('debug') === '1') show(true); } catch (e) {}
+  $('count').addEventListener('click', function () { var t = Date.now(); taps = taps.filter(function (x) { return t - x < 3000; }); taps.push(t); if (taps.length >= 5) { taps = []; show(!shown); } });
+  setInterval(function () {
+    var t = performance.now(), l = M.last; if (!l.t) { l.t = t; l.rx = M.rx; l.tx = M.tx; l.frames = M.frames; return; }
+    var dt = (t - l.t) / 1000; M.fps = Math.round((M.frames - l.frames) / dt); M.rxs = Math.round((M.rx - l.rx) / dt); M.txs = Math.round((M.tx - l.tx) / dt);
+    l.t = t; l.rx = M.rx; l.tx = M.tx; l.frames = M.frames;
+    if (!shown) return;
+    var ok = M.fps >= 30 && netErr === 0 && online;
+    box.textContent = (ok ? 'OK ' : 'ALERTE ') + 'BUILD ' + 17 + '\nfps ' + M.fps + ' (images >50ms: ' + M.slow + ', pire ' + Math.round(M.worst) + 'ms)\nrecu ' + M.rxs + '/s  envoye ' + M.txs + '/s\nrejetes ' + netDrop + '  erreurs ' + netErr + '  reconnexions ' + M.rejoin + '\njoueurs distants ' + Object.keys(remotes).length + '  reseau ' + (online ? 'ok' : 'coupe') + (performance.memory ? '\nmemoire ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' Mo' : '');
+  }, 1000);
+})();
 setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
 
 
@@ -695,7 +714,7 @@ function drawNPCs(ts, dt) {
 /* ---------- loop ---------- */
 var last = 0;
 function loop(t) {
-  requestAnimationFrame(loop); if (!started) return;
+  requestAnimationFrame(loop); M.frames++; var tn = performance.now(); if (loop.pt) { var df = tn - loop.pt; if (df > 50) M.slow++; if (df > M.worst) M.worst = df; } loop.pt = tn; if (!started) return;
   var dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
   var ax = 0, ay = 0;
   if (!typing() && !me.q) {
@@ -745,7 +764,7 @@ function startGame() {
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
-window.__vc = { me: me, remotes: remotes, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale() }; } };
+window.__vc = { me: me, remotes: remotes, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale() }; } };
 /* ---------- gestionnaire central des fenetres: un seul ouvert, bouton X, Echap, clic hors fenetre ---------- */
 (function () {
   var IDS = ['emoPanel', 'drinkPanel', 'chatPanel', 'musicPanel', 'help', 'pmenu'], stack = [];
@@ -775,7 +794,7 @@ window.__vc = { me: me, remotes: remotes, stat: function () { return { netErr: n
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 16, busy = false;
+  var BUILD = 17, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
