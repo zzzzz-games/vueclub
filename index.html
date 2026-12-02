@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>VueClub</title>
-<meta name="theme-color" content="#07030f">
-<link rel="stylesheet" href="style.css?v=2">
+<meta name="theme-color" content="#040705">
+<link rel="stylesheet" href="style.css?v=3">
 </head><body>
 <canvas id="cv"></canvas><canvas id="cv2"></canvas>
 
@@ -15,7 +15,7 @@
     <input id="nick" maxlength="14" placeholder="Ton pseudo" autocomplete="off">
     <div id="swatches"></div>
     <button id="enter" class="big">Entrer dans le club</button>
-    <p class="hint">PC : ZQSD / WASD · Mobile : joystick · E pour agir</p>
+    <p class="hint">PC : ZQSD / WASD · Mobile : glisse le doigt en bas de l'écran · E pour agir</p>
     <p id="menuStatus" class="hint"></p>
   </div>
 </div>
@@ -54,12 +54,12 @@
   </div>
   <div id="help" class="panel hidden">
     <b>Commandes</b>
-    <ul><li>ZQSD / WASD / flèches : bouger</li><li>E : interagir (bar, DJ, canapés, photomaton…)</li><li>Entrée : écrire dans le chat</li><li>G : danser (change de style)</li><li>H : emotes</li><li>Clique un joueur : bloquer / signaler</li><li>Mobile : joystick à gauche, bouton Agir à droite</li></ul>
+    <ul><li>ZQSD / WASD / flèches : bouger</li><li>E : interagir (bar, DJ, canapés, photomaton…)</li><li>Entrée : écrire dans le chat</li><li>G : danser (change de style)</li><li>H : emotes</li><li>Clique un joueur : bloquer / signaler</li><li>Mobile : pose le doigt en bas de l'écran et glisse pour te déplacer, bouton Agir à droite</li></ul>
     <button id="helpClose" class="small">Fermer</button>
   </div>
   <div id="pmenu" class="panel hidden"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="world.js?v=2"></script>
-<script src="game.js?v=2"></script>
+<script src="world.js?v=3"></script>
+<script src="game.js?v=3"></script>
 </body></html>
