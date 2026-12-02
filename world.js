@@ -80,3 +80,6 @@ var QUIZ = [
 var BOUNCER = {x:1300,y:1910};
 var EMOTES = ['😂','😍','🔥','👏','🎉','😎','❤️','👋','🤘','😴','🥳','🙌'];
 var COLORS = ['#ff2fd6','#00d0ff','#b026ff','#ff3b5c','#2dff7a','#ffd32a','#ff8a2a','#ffffff'];
+
+/* Question du videur a l'entree: false = entree libre (file d'attente conservee). Mettre true pour reactiver le quiz. */
+var QUIZ_ON = false;
