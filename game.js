@@ -54,20 +54,20 @@ function bouncerTick() {
   var l = queueList(), slot = 0; for (var i = 0; i < l.length; i++) if (l[i].id === myId) slot = i;
   var p = slotPos(slot); me.x = p.x; me.y = p.y; me.face = -Math.PI / 2;
   if (slot > 0) { quiz = null; bBusy = false; $('bq').textContent = 'File d\'attente : ' + slot + ' personne' + (slot > 1 ? 's' : '') + ' devant toi. Le videur s\'occupe d\'eux.'; $('ba').innerHTML = ''; return; }
-  if (!quiz && !bBusy) { quiz = shuffle(QUIZ.slice()).slice(0, 3); qi = 0; askQ(); }
+  if (!quiz && !bBusy) { quiz = shuffle(QUIZ.slice()).slice(0, 2); qi = 0; askQ(); }
 }
 function askQ() {
-  var q = quiz[qi], box = $('ba'); $('bq').textContent = '(' + (qi + 1) + '/3) ' + q.q; box.innerHTML = '';
-  shuffle(q.a.map(function (t, i) { return { t: t, ok: i === 0 }; })).forEach(function (a) {
+  var q = quiz[qi], box = $('ba'), nOk = q.n || 1; $('bq').textContent = '(' + (qi + 1) + '/' + quiz.length + ') ' + q.q; box.innerHTML = '';
+  shuffle(q.a.map(function (t, i) { return { t: t, ok: i < nOk }; })).forEach(function (a) {
     var b = document.createElement('button'); b.textContent = a.t;
     b.onclick = function () {
       if (bBusy) return; bBusy = true; box.innerHTML = '';
       if (a.ok) {
-        if (qi + 1 >= quiz.length) { $('bq').textContent = 'Parfait. Entre, et amuse-toi bien.'; setTimeout(passDoor, 900); }
-        else { $('bq').textContent = 'Pas mal.'; setTimeout(function () { qi++; bBusy = false; askQ(); }, 700); }
+        if (qi + 1 >= quiz.length) { $('bq').textContent = 'Parfait. Entre, et amuse-toi bien.'; setTimeout(passDoor, 800); }
+        else { $('bq').textContent = 'Pas mal.'; setTimeout(function () { qi++; bBusy = false; askQ(); }, 600); }
       } else {
-        $('bq').textContent = 'Non. Pas ce soir. Retourne au fond de la file et réessaie.';
-        setTimeout(function () { me.qt = Date.now(); quiz = null; bBusy = false; sendPos(true); }, 1800);
+        $('bq').textContent = 'Hmm, non. ' + (q.h || 'Réessaie.');
+        setTimeout(function () { bBusy = false; askQ(); }, 2000);
       }
     };
     box.appendChild(b);
