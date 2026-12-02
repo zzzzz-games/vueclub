@@ -132,7 +132,7 @@ function buildStatic() {
   [[0, 0, W, 40], [0, 1760, W, 100], [0, 0, 40, 1800], [W - 40, 0, 40, 1800]].forEach(function (w) { neonRect(g, w[0] + 4, w[1] + 4, w[2] - 8, w[3] - 8, '#4a2a24', 4); });
   g.fillStyle = '#26302d'; g.fillRect(1200, 1760, 200, 100); g.fillStyle = '#0a0f0d'; g.fillRect(1200, 1800, 200, 60); // lintel over door
   for (var bk = 0; bk < 2600; bk += 80) { g.fillStyle = 'rgba(255,255,255,0.035)'; g.fillRect(bk, 1830, 40, 30); g.fillRect(bk + 40, 1800, 40, 30); }
-  neonText(g, 'VUECLUB', 640, 1810, '#a82a1f', 58); neonText(g, 'VUECLUB', 1960, 1810, '#a82a1f', 58);
+  neonText(g, 'VUclub', 640, 1810, '#a82a1f', 58); neonText(g, 'VUclub', 1960, 1810, '#a82a1f', 58);
   neonText(g, 'ENTREE', 1300, 1780, '#d9822b', 26); neonRect(g, 1196, 1760, 208, 100, '#d9822b', 4);
   neonText(g, 'DJ - HOUSE - TECHNO', 640, 1846, '#d9822b', 16); neonText(g, 'OUVERT TOUTE LA NUIT', 1960, 1846, '#c9ced1', 16);
   [[300, 1990], [900, 1990], [1700, 1990], [2300, 1990]].forEach(function (l) { g.fillStyle = '#141616'; g.fillRect(l[0] - 4, l[1] - 70, 8, 70); g.fillStyle = '#c98f5a'; g.fillRect(l[0] - 12, l[1] - 80, 24, 12); });
@@ -172,6 +172,16 @@ function buildStatic() {
   [1440, 1530].forEach(function (y0, i) { for (var s3 = 0; s3 < 4; s3++) { g.fillStyle = '#e8f4ff'; g.fillRect(2210 + s3 * 65, y0 + 6, 40, 20); g.fillStyle = '#7ab'; g.fillRect(2226 + s3 * 65, y0 + 2, 8, 6); } g.fillStyle = 'rgba(120,200,255,0.8)'; g.fillRect(2200, i ? y0 + 30 : y0 - 6, 260, 6); });
   neonText(g, 'WC HOMMES', 2340, 1360, '#c9ced1', 18); neonText(g, 'WC FEMMES', 2340, 1590, '#c98f5a', 18);
   g.fillStyle = '#1b1030'; g.fillRect(1750, 1650, 70, 90); neonRect(g, 1750, 1650, 70, 90, '#d9a441', 4); g.fillStyle = '#d9a441'; g.font = 'bold 14px monospace'; g.textAlign = 'center'; g.fillText('PHOTO', 1785, 1696);
+  /* mur de flyers (originaux, style graffiti jaune/vert/turquoise) */
+  g.fillStyle = '#1a1a1a'; g.fillRect(1000, 1700, 140, 52); g.strokeStyle = '#444'; g.lineWidth = 2; g.strokeRect(1000, 1700, 140, 52);
+  [['#ffd400', '#111', 'VU'], ['#7bd62a', '#111', 'NIGHT'], ['#12c8b8', '#111', 'LIVE']].forEach(function (f, i) { g.save(); g.translate(1018 + i * 42, 1726); g.rotate((i - 1) * 0.09); g.fillStyle = f[0]; g.fillRect(-17, -20, 34, 40); g.fillStyle = f[1]; g.font = 'italic bold 11px Arial'; g.textAlign = 'center'; g.fillText(f[2], 0, 4); g.restore(); });
+  neonText(g, 'FLYERS', 1070, 1694, '#ffd400', 13);
+  /* coin dealer fictif */
+  g.fillStyle = '#161018'; g.fillRect(1540, 1700, 140, 52); g.strokeStyle = '#7bd62a'; g.lineWidth = 2; g.strokeRect(1540, 1700, 140, 52);
+  [['#12c8b8', 1556], ['#a24bff', 1584], ['#ffd400', 1612]].forEach(function (f) { g.fillStyle = f[0]; g.fillRect(f[1], 1736, 14, 10); g.fillRect(f[1] + 3, 1728, 8, 8); });
+  neonText(g, 'DEALER (FICTIF)', 1610, 1694, '#7bd62a', 12);
+  /* tags graffiti sur la facade */
+  g.save(); g.font = 'italic 900 44px Arial'; g.textAlign = 'center'; g.lineJoin = 'round'; [['VU', 300, 1840, '#ffd400', -0.06], ['club', 520, 1830, '#12c8b8', 0.05], ['VU', 2000, 1835, '#7bd62a', 0.04]].forEach(function (t) { g.save(); g.translate(t[1], t[2]); g.rotate(t[4]); g.lineWidth = 8; g.strokeStyle = '#111'; g.strokeText(t[0], 0, 0); g.fillStyle = t[3]; g.fillText(t[0], 0, 0); g.restore(); }); g.restore();
   g.fillStyle = '#d9a441'; g.fillRect(1160, 1880, 280, 5); [1160, 1440].forEach(function (x) { g.fillRect(x - 6, 1870, 12, 24); });
   neonText(g, 'DANCEFLOOR', 1300, 1075, '#a82a1f', 26); neonText(g, 'VIP', 2240, 560, '#d9a441', 26); neonText(g, 'LOUNGE', 380, 1680, '#c9ced1', 24);
   COLUMNS.forEach(function (c) { var cx = c[0], cy = c[1], cs = c[2]; g.fillStyle = '#2e2e2e'; g.fillRect(cx, cy, cs, cs); g.fillStyle = 'rgba(255,255,255,0.05)'; for (var ci = cx + 20; ci < cx + cs; ci += 20) g.fillRect(ci, cy, 2, cs); for (var cj = cy + 20; cj < cy + cs; cj += 20) g.fillRect(cx, cj, cs, 2); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cx + cs - 10, cy, 10, cs); g.fillStyle = 'rgba(217,130,43,0.4)'; g.fillRect(cx, cy + 6, 3, cs - 12); });
@@ -221,7 +231,7 @@ cv.addEventListener('pointerup', touchEnd); cv.addEventListener('pointercancel',
 addEventListener('blur', function () { touchId = null; joy.x = joy.y = 0; });
 
 /* ---------- UI panels ---------- */
-function toggle(id) { ['emoPanel', 'drinkPanel', 'pmenu'].forEach(function (p) { if (p !== id) $(p).classList.add('hidden'); }); $(id).classList.toggle('hidden'); }
+function toggle(id) { WM.toggle(id); }
 var emoP = $('emoPanel');
 EMOTES.forEach(function (e) { var b = document.createElement('button'); b.textContent = e; b.onclick = function () { doEmote(e); emoP.classList.add('hidden'); }; emoP.appendChild(b); });
 var drP = $('drinkPanel');
@@ -229,14 +239,14 @@ function renderDrinks() { drP.innerHTML = ''; DRINKS.forEach(function (d) { var 
 renderDrinks();
 $('emoBtn').onclick = function () { toggle('emoPanel'); };
 $('danceBtn').onclick = cycleDance;
-$('helpBtn').onclick = function () { $('help').classList.toggle('hidden'); };
-$('helpClose').onclick = function () { $('help').classList.add('hidden'); };
+$('helpBtn').onclick = function () { WM.toggle('help'); };
+$('helpClose').onclick = function () { WM.close('help'); };
 $('actBtn').onclick = interact;
-$('musicBtn').onclick = function () { $('musicPanel').classList.toggle('hidden'); };
-$('chatBtn').onclick = function () { openChat($('chatPanel').classList.contains('hidden')); };
+$('musicBtn').onclick = function () { WM.toggle('musicPanel'); };
+$('chatBtn').onclick = function () { openChat(!WM.isOpen('chatPanel')); };
 $('scrBtn').onclick = function () { if (me.dj || me.q) return; me.x = 1300; me.y = 262; me.face = -Math.PI / 2; me.sit = -1; sendPos(true); };
 $('fxBtn').onclick = function () { fx = fx ? 0 : 1; $('fxBtn').style.opacity = fx ? 1 : 0.5; };
-function openChat(open) { var p = $('chatPanel'); if (open) { p.classList.remove('hidden'); setTimeout(function () { $('chatIn').focus(); }, 30); } else { p.classList.add('hidden'); $('chatIn').blur(); } }
+function openChat(open) { if (open) { WM.open('chatPanel'); setTimeout(function () { $('chatIn').focus(); }, 30); } else { WM.close('chatPanel'); $('chatIn').blur(); } }
 function cycleDance() {
   if (me.q) return; me.dance = (me.dance + 1) % (ND + 1); if (me.dance && me.sit >= 0) me.sit = -1;
   $('danceBtn').textContent = me.dance ? '💃 Danse ' + me.dance + '/' + ND : '💃 Danser'; sendPos(true);
@@ -261,6 +271,8 @@ function interact() {
   if (it.id === 'stand') { me.sit = -1; me.y += 28 * (Math.sin(me.face) > 0 ? 1 : -1); sendPos(true); return; }
   if (it.id === 'seat') { var s = SEATS[it.seat]; me.sit = it.seat; me.x = s.x; me.y = s.y; me.face = s.face; me.dance = 0; $('danceBtn').textContent = '💃 Danser'; sendPos(true); return; }
   if (it.id === 'bar') { toggle('drinkPanel'); return; }
+  if (it.id === 'flyers') { WM.open('flyerPanel'); return; }
+  if (it.id === 'dealer') { WM.open('dealPanel'); return; }
   if (it.id === 'dj') { toggleDJ(); return; }
   if (it.id === 'photo') { flash = 1; doEmote('📸'); feed('📸 Clic ! Belle photo.'); return; }
   if (it.id === 'fog') { fogBurst = 1; net('fog', { i: myId }); return; }
@@ -268,7 +280,7 @@ function interact() {
 }
 function order(d) {
   if (me.coins < d.p) { feed('Pas assez de ⚡ pour ' + d.n + '. Danse sur la piste pour en gagner.'); return; }
-  $('drinkPanel').classList.add('hidden'); setCoins(me.coins - d.p);
+  WM.close('drinkPanel'); setCoins(me.coins - d.p);
   bartender.shake = 1.6; me.drink = d.e; sendPos(true); net('drink', { i: myId, e: d.e });
   feed('🍹 Le barman te sert : ' + d.n + ' (-' + d.p + '⚡)');
   setTimeout(function () { if (me.drink === d.e) { me.drink = ''; sendPos(true); } }, 25000);
@@ -331,8 +343,8 @@ cv.addEventListener('pointerdown', function (e) {
   [['🚫 Bloquer', blockSel], ['⚠️ Signaler', reportSel], ['Annuler', function () { m.classList.add('hidden'); }]].forEach(function (a) { var b = document.createElement('button'); b.className = 'small'; b.textContent = a[0]; b.onclick = a[1]; m.appendChild(b); });
   m.classList.remove('hidden');
 });
-function blockSel() { if (!sel) return; blocked[sel] = remotes[sel] ? remotes[sel].n : '?'; try { localStorage.setItem('vc_blocked', JSON.stringify(blocked)); } catch (e) {} $('pmenu').classList.add('hidden'); feed('🚫 ' + blocked[sel] + ' est bloqué.'); delete remotes[sel]; }
-function reportSel() { if (!sel) return; net('rep', { i: myId, t: sel, n: remotes[sel] ? remotes[sel].n : '' }); $('pmenu').classList.add('hidden'); feed('⚠️ Signalement envoyé. Merci.'); }
+function blockSel() { if (!sel) return; blocked[sel] = remotes[sel] ? remotes[sel].n : '?'; try { localStorage.setItem('vc_blocked', JSON.stringify(blocked)); } catch (e) {} WM.close('pmenu'); feed('🚫 ' + blocked[sel] + ' est bloqué.'); delete remotes[sel]; }
+function reportSel() { if (!sel) return; net('rep', { i: myId, t: sel, n: remotes[sel] ? remotes[sel].n : '' }); WM.close('pmenu'); feed('⚠️ Signalement envoyé. Merci.'); }
 function onReport(p) {
   if (!p || !p.t) return; reportBy[p.t] = reportBy[p.t] || {}; reportBy[p.t][p.i] = 1;
   if (Object.keys(reportBy[p.t]).length >= 3 && !blocked[p.t] && p.t !== myId) { blocked[p.t] = p.n || '?'; delete remotes[p.t]; feed('🛡️ ' + (p.n || 'Un joueur') + ' est masqué (signalé plusieurs fois).'); }
@@ -470,9 +482,9 @@ function refreshMusicUI() {
 }
 function toggleDJ() {
   if (me.dj) { djStop(); me.dj = false; me.x = DJFREE.x; me.y = DJFREE.y; track(); sendPos(true); refreshMusicUI(); feed('Tu as quitté les platines.'); return; }
-  if (djId && djId !== myId && !djStale()) { feed('🎧 Un DJ est déjà aux platines.'); $('musicPanel').classList.remove('hidden'); return; }
+  if (djId && djId !== myId && !djStale()) { feed('🎧 Un DJ est déjà aux platines.'); WM.open('musicPanel'); return; }
   djSince = Date.now(); me.dj = true; me.sit = -1; me.dance = 0; me.x = DJPOS.x; me.y = DJPOS.y; me.face = Math.PI / 2; track(); sendPos(true);
-  $('musicPanel').classList.remove('hidden'); refreshMusicUI(); feed('🎧 Tu es aux platines. Ajoute un lien YouTube.');
+  WM.open('musicPanel'); refreshMusicUI(); feed('🎧 Tu es aux platines. Ajoute un lien YouTube.');
 }
 $('djBtn').onclick = function () { if (me.dj) toggleDJ(); else if (djId && !djStale()) feed('🎧 Un DJ est déjà aux platines.'); else toggleDJ(); };
 function djStop(msg) { cur = null; queue = []; playing = false; if (ytReady) { try { yt.stopVideo(); } catch (e) {} } if (me.dj) sendMusic(); if (msg) feed(msg); refreshMusicUI(); }
@@ -561,6 +573,7 @@ function applyAdmin(c, a) {
   if (c === 'state' || c === 'screen') { if (typeof a.screen === 'string') CLUB.screen = a.screen.slice(0, 40); }
   if (c === 'state' || c === 'video') { var vv = typeof a.v === 'string' ? a.v : (typeof a.video === 'string' ? a.video : null); if (vv !== null && (vv === '' || /^[A-Za-z0-9_-]{11}$/.test(vv)) && vv !== CLUB.video) { CLUB.video = vv; if (vv) feed('📺 Une vidéo est lancée sur l\'écran géant.'); var t0 = +(a.t0 || a.vt0); CLUB.vt0 = isFinite(t0) && t0 > 0 ? Math.min(t0, Date.now()) : Date.now(); svApply(); } }
   if (c === 'state' || c === 'autodj') { var au = c === 'state' ? a.auto : a; if (au && typeof au === 'object') { var on = !!au.on, av = typeof au.v === 'string' && /^[A-Za-z0-9_-]{11}$/.test(au.v) ? au.v : '', at0 = +au.t0; if (!isFinite(at0) || at0 <= 0) at0 = Date.now(); at0 = Math.min(at0, Date.now()); if (on !== CLUB.auto.on || av !== CLUB.auto.v) { CLUB.auto = { on: on, v: av, t0: at0 }; autoApply(); } } }
+  if (c === 'state' || c === 'stream') { var sv0 = c === 'state' ? a.stream : a; if (sv0 && typeof sv0 === 'object') { var son = !!sv0.on; if (son !== CLUB.stream) { CLUB.stream = son; if (son) feed('📡 Le direct est affiché sur l\'écran géant.'); svApply(); } } }
   if (c === 'state' || c === 'marquee') { var mt = typeof a.m === 'string' ? a.m : (typeof a.marquee === 'string' ? a.marquee : null); if (mt !== null && mt.slice(0, 140) !== CLUB.marquee) { CLUB.marquee = mt.slice(0, 140) || 'VUECLUB'; try { svMarquee(); } catch (e) {} } }
   if (c === 'state' || c === 'prices') {
     if (Array.isArray(a.prices)) { var ch2 = false; a.prices.slice(0, DRINKS.length).forEach(function (v, i) { v = +v; if (isFinite(v) && v >= 0 && v <= 999 && DRINKS[i].p !== Math.round(v)) { DRINKS[i].p = Math.round(v); ch2 = true; } }); if (ch2) renderDrinks(); }
@@ -708,8 +721,10 @@ function drawLabel(g, p, t) {
 }
 
 /* ---------- bandeau defilant + ecran video EN HAUT (beta): YouTube muet, synchronise sur l'heure de lancement de la regie ---------- */
+var WM = VCWindowManager.create({}); var LAYERS = VCWindowManager.LAYERS;
+try { if (/[?&]wm=1/.test(location.search) || localStorage.getItem('vc_wmdebug') === '1') WM.setDebug(true); } catch (e) {}
 var SV = { p: null, ready: false, top: null, mq: null, box: null, msg: null, tall: false, apiTries: 0 };
-CLUB.marquee = 'VUECLUB';
+CLUB.marquee = 'VUclub'; CLUB.stream = false;
 function svLayout() {
   if (!SV.top) return; var h = SV.top.offsetHeight; var t = $('top'), f = $('feed');
   if (t) t.style.top = (h + 8) + 'px'; if (f) f.style.top = (h + 54) + 'px';
@@ -724,35 +739,53 @@ function svInit() {
   var box = document.createElement('div'); box.style.cssText = 'position:relative;width:100%;height:46px;overflow:hidden;background:#000';
   var vin = document.createElement('div'); vin.id = 'svin'; vin.style.cssText = 'position:absolute;left:50%;top:50%;width:640px;height:360px;transform-origin:50% 50%;display:none;pointer-events:none'; var pl = document.createElement('div'); pl.id = 'svp'; vin.appendChild(pl); box.appendChild(vin);
   var msg = document.createElement('div'); msg.style.cssText = 'position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:#bbb;padding:0 10px;pointer-events:none'; box.appendChild(msg);
-  box.onclick = function () { if (!CLUB.video) return; SV.tall = !SV.tall; svSize(); };
+  box.onclick = function () { if (!CLUB.video && !CLUB.stream) return; SV.tall = !SV.tall; if (SV.tall) { WM.relayout('stream agrandi'); } svSize(); WM.relayout('stream'); };
   c.appendChild(mq); c.appendChild(box); document.body.appendChild(c);
-  SV.top = c; SV.mq = mq; SV.box = box; SV.msg = msg; SV.vin = vin; svMarquee(); svSize();
+  var vs = document.createElement('div'); vs.id = 'svs'; vs.style.cssText = 'position:absolute;left:50%;top:50%;width:640px;height:360px;transform-origin:50% 50%;display:none;background:#000'; box.appendChild(vs);
+  SV.top = c; SV.mq = mq; SV.box = box; SV.msg = msg; SV.vin = vin; SV.vs = vs; svMarquee(); svSize();
+  WM.register('stream', { el: c, layer: LAYERS.DOCKED, policy: 'PUSH_OR_SHIFT', permanent: true, min: { w: 240, h: 74 }, max: { w: 1920, h: 520 },
+    rectFn: function () { var r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; },
+    onAdapt: function (w, d) { if (d.mode === 'collapse') { SV.tall = false; } svSize(); }, onResize: function () { svSize(); }, onReset: function () { SV.tall = false; svSize(); } });
+  WM.open('stream', 'init');
 }
-function svMarquee() { var e = $('mqin'); if (!e) return; var t = (CLUB.marquee || 'VUECLUB') + '   ✦   '; e.textContent = t + t + t; e.style.animationDuration = Math.max(10, Math.round(t.length * 0.9)) + 's'; }
+function svMarquee() { var e = $('mqin'); if (!e) return; var t = (CLUB.marquee || 'VUclub') + '   ✦   '; e.textContent = t + t + t; e.style.animationDuration = Math.max(10, Math.round(t.length * 0.9)) + 's'; }
 function svSize() {
-  if (!SV.box) return; var w = innerWidth, hh;
-  if (!CLUB.video) { hh = 46; SV.vin.style.display = 'none'; }
-  else { hh = SV.tall ? Math.round(w * 9 / 16) : Math.min(Math.round(innerHeight * 0.22), 170); SV.vin.style.display = 'block'; var sc = Math.max(w / 640, hh / 360); SV.vin.style.transform = 'translate(-50%,-50%) scale(' + sc.toFixed(3) + ')'; }
-  SV.box.style.height = hh + 'px'; svLayout();
+  if (!SV.box) return; var w = innerWidth, hh, has = !!(CLUB.video || CLUB.stream);
+  if (!has) { hh = 46; SV.vin.style.display = 'none'; SV.vs.style.display = 'none'; }
+  else {
+    hh = SV.tall ? Math.min(Math.round(w * 9 / 16), Math.round(innerHeight * 0.45)) : Math.min(Math.round(innerHeight * 0.22), 170);
+    hh = Math.max(46, hh); var sc = Math.max(w / 640, hh / 360), tr = 'translate(-50%,-50%) scale(' + sc.toFixed(3) + ')';
+    if (CLUB.stream) { SV.vin.style.display = 'none'; SV.vs.style.display = 'block'; SV.vs.style.transform = tr; SV.vs.style.pointerEvents = SV.tall ? 'auto' : 'none'; }
+    else { SV.vs.style.display = 'none'; SV.vin.style.display = 'block'; SV.vin.style.transform = tr; }
+  }
+  SV.box.style.height = hh + 'px'; svLayout(); SV.dims = { w: w, h: hh, ratio: +(w / hh).toFixed(2), dpr: window.devicePixelRatio || 1, src: CLUB.stream ? 'direct' : CLUB.video ? 'youtube' : 'aucun' };
+}
+function svState(s, why) { var w = WM.wins.stream; if (!w) return; if (s === 'DOCKED' && w.collapsed) s = 'COLLAPSED'; WM.setState('stream', s, why); }
+function svStream() {
+  if (!SV.vs) return;
+  var f = SV.vs.firstChild;
+  if (CLUB.stream && !f) { f = document.createElement('iframe'); f.src = 'https://zzzzz-games.github.io/live/direct/'; f.setAttribute('allow', 'autoplay; fullscreen'); f.setAttribute('referrerpolicy', 'no-referrer'); f.style.cssText = 'width:640px;height:360px;border:0;background:#000'; f.onload = function () { if (CLUB.stream) { svStatus(''); svState('DOCKED', 'direct charge'); } }; f.onerror = function () { svState('ERROR', 'direct: erreur de chargement'); svStatus('Le direct ne se charge pas.'); }; SV.vs.appendChild(f); svStatus('Connexion au direct…'); svState('RECONNECTING', 'chargement du direct'); }
+  if (!CLUB.stream && f) { try { f.src = 'about:blank'; } catch (e) {} SV.vs.removeChild(f); svState('DOCKED', 'direct arrete (iframe liberee)'); }
 }
 function svStatus(t) { if (SV.msg) SV.msg.textContent = t || ''; }
-function svIdle() { svStatus(CLUB.video ? '' : 'Écran vidéo : aucune vidéo pour le moment · régie : ' + (M.admRx | 0) + ' commande(s) reçue(s)' + (M.admRej ? ', ' + M.admRej + ' refusée(s)' : '')); }
+function svIdle() { svStatus(CLUB.video || CLUB.stream ? '' : 'Écran vidéo : aucune vidéo pour le moment · régie : ' + (M.admRx | 0) + ' commande(s) reçue(s)' + (M.admRej ? ', ' + M.admRej + ' refusée(s)' : '')); }
 function svApply() {
-  svInit(); svSize(); svIdle();
+  svInit(); svSize(); svIdle(); svStream();
+  if (CLUB.stream) { if (SV.ready) { try { SV.p.stopVideo(); } catch (e) {} } return; }
   if (!CLUB.video) { if (SV.ready) { try { SV.p.stopVideo(); } catch (e) {} } return; }
-  if (!window.YT || !YT.Player) { svStatus('Chargement de YouTube…'); if (++SV.apiTries > 8) { svStatus('YouTube ne se charge pas (bloqueur de pub ou réseau ?). Désactive le bouclier Brave pour ce site.'); } setTimeout(svApply, 1000); return; }
+  if (!window.YT || !YT.Player) { svStatus('Chargement de YouTube…'); if (++SV.apiTries > 8) { svStatus('YouTube ne se charge pas (bloqueur de pub ou réseau ?). Désactive le bouclier Brave pour ce site.'); } svState('RECONNECTING', 'API YouTube indisponible'); setTimeout(svApply, 1000); return; }
   if (!SV.p) {
     SV.p = new YT.Player('svp', { width: 640, height: 360, playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, modestbranding: 1, origin: location.origin },
-      events: { onReady: function () { SV.ready = true; try { SV.p.mute(); } catch (e) {} svApply(); }, onStateChange: function (e) { if (e.data === 1) svStatus(''); if (e.data === 0 && CLUB.video) { CLUB.vt0 = Date.now(); try { SV.p.seekTo(0, true); SV.p.playVideo(); } catch (x) {} } },
-        onError: function (e) { svStatus('Cette vidéo ne peut pas être lue ici (code ' + (e && e.data) + ' : intégration bloquée, privée ou supprimée). Essaie un autre lien.'); feed('📺 Vidéo non lisible ici.'); } } });
+      events: { onReady: function () { SV.ready = true; try { SV.p.mute(); } catch (e) {} svApply(); }, onStateChange: function (e) { if (e.data === 1) { svStatus(''); svState('DOCKED', 'lecture en cours'); } if (e.data === 0 && CLUB.video) { CLUB.vt0 = Date.now(); try { SV.p.seekTo(0, true); SV.p.playVideo(); } catch (x) {} } },
+        onError: function (e) { svState('ERROR', 'YouTube code ' + (e && e.data)); svStatus('Cette vidéo ne peut pas être lue ici (code ' + (e && e.data) + ' : intégration bloquée, privée ou supprimée). Essaie un autre lien.'); feed('📺 Vidéo non lisible ici.'); } } });
     return;
   }
   if (!SV.ready) return; svStatus('Chargement de la vidéo…');
   try { SV.p.loadVideoById({ videoId: CLUB.video, startSeconds: Math.max(0, (Date.now() - CLUB.vt0) / 1000) }); SV.p.mute(); } catch (e) {}
 }
 function svPlace() { if (!SV.top) { svInit(); svIdle(); } }
-window.addEventListener('resize', function () { try { svSize(); } catch (e) {} });
-setInterval(function () { try { if (!CLUB.video) svIdle(); } catch (e) {} }, 2000);
+['resize', 'orientationchange', 'fullscreenchange'].forEach(function (ev) { window.addEventListener(ev, function () { try { WM.onResize(ev); } catch (e) {} }); }); try { if (window.visualViewport) visualViewport.addEventListener('resize', function () { WM.onResize('vv'); }); } catch (e) {}
+setInterval(function () { try { if (!CLUB.video && !CLUB.stream) svIdle(); } catch (e) {} }, 2000);
 
 /* ---------- auto-DJ (beta, desactive par defaut): la regie envoie la piste en cours, les clients la jouent seulement si aucun DJ humain n'est aux platines ---------- */
 var autoOn = false;
@@ -805,6 +838,7 @@ function draw(t, dt) {
   ctx.fillStyle = '#fff'; ctx.fillRect(-12 + Math.round(Math.sin(ts * 3) * 6), -12, 8, 8); ctx.restore();
   if (!CLUB.video) { ctx.globalAlpha = 1; ctx.fillStyle = '#060404'; ctx.fillRect(1090, 44, 420, 110); ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 4; ctx.strokeRect(1092, 46, 416, 106); ctx.textAlign = 'center'; ctx.fillStyle = '#e8c27a'; ctx.font = 'bold 22px Arial'; ctx.fillText('ÉCRAN GÉANT', 1300, 84, 380); ctx.font = '15px Arial'; ctx.fillStyle = '#b79a6a'; ctx.fillText(CLUB.screen || 'Aucune vidéo pour le moment', 1300, 112, 380); ctx.fillText(CLUB.screen ? '' : 'La régie peut en lancer une', 1300, 134, 380); ctx.textAlign = 'start'; }
   else if (CLUB.screen) { ctx.globalAlpha = 1; ctx.fillStyle = '#050505'; ctx.fillRect(1100, 72, 400, 76); ctx.fillStyle = '#e8c27a'; ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center'; ctx.fillText(CLUB.screen, 1300, 120, 380); ctx.textAlign = 'start'; }
+  try { drawWaves(ts); } catch (e) {}
   var nf = fx ? 12 : 6; for (var f = 0; f < nf; f++) { var fxp = ((ts * (8 + f * 3) + f * 420) % (W + 600)) - 300, fyp = 200 + ((f * 337) % (H - 400)) + Math.sin(ts * 0.2 + f) * 60; ctx.globalAlpha = 0.09 + (fogBurst > 0 && f % 2 ? fogBurst * 0.15 : 0); ctx.drawImage(sprites.fog, fxp - 260, fyp - 200, 520, 400); }
   if (fogBurst > 0) { ctx.globalAlpha = Math.min(0.5, fogBurst * 0.5); ctx.drawImage(sprites.fog, 1100, 150, 700, 600); fogBurst -= dt * 0.15; }
   ctx.globalAlpha = 1;
@@ -820,13 +854,50 @@ function draw(t, dt) {
   else if (CLUB.scene === 'red') { c2.fillStyle = 'rgba(150,20,10,0.22)'; c2.fillRect(0, 0, vw, vh); }
   else if (CLUB.scene === 'amber') { c2.fillStyle = 'rgba(200,120,30,0.18)'; c2.fillRect(0, 0, vw, vh); }
   else if (CLUB.scene === 'strobe' && fx && Math.floor(ts * 5) % 2 === 0) { c2.fillStyle = 'rgba(255,255,255,0.16)'; c2.fillRect(0, 0, vw, vh); } // max 2,5 flashs/s (sous le seuil photosensible de 3/s)
+  try { drawDeal(c2, ts); } catch (e) {}
   c2.drawImage(vig, 0, 0, vw, vh);
+}
+/* ---------- visuels reactifs a la musique (bleu/violet) autour de l'ecran et des platines.
+   Pas de vraie analyse audio possible: le son vient d'un lecteur YouTube/iframe d'un autre site (le navigateur interdit de l'analyser).
+   Le niveau est donc synthetique, cale sur le tempo 124 BPM de la salle et actif seulement quand de la musique, une video ou le direct tourne. ---------- */
+function audioLevel(ts) { var on = (cur && playing) || CLUB.video || CLUB.stream || CLUB.auto.on; return on ? Math.min(1, 0.3 + beat * 0.6 + 0.12 * Math.sin(ts * 2.1)) : 0.06; }
+function waveLine(g, x0, y0, w, amp, ts, ph, col, lw) {
+  g.beginPath(); for (var i = 0; i <= 48; i++) { var u = i / 48, e = Math.sin(u * Math.PI), y = y0 + e * amp * (Math.sin(u * 14 + ts * 6 + ph) * 0.6 + Math.sin(u * 31 - ts * 9 + ph * 2) * 0.4); if (i) g.lineTo(x0 + u * w, y); else g.moveTo(x0, y); }
+  g.strokeStyle = col; g.lineWidth = lw; g.stroke();
+}
+function drawWaves(ts) {
+  var L = audioLevel(ts), g = ctx; g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  var spots = [[1090, 160, 420], [1190, 262, 220], [1090, 40, 420]];
+  spots.forEach(function (s, k) {
+    var amp = (k === 2 ? 9 : 16) * L + 1;
+    g.globalAlpha = 0.18; waveLine(g, s[0], s[1], s[2], amp, ts, k, '#2f6bff', 9); g.globalAlpha = 0.22; waveLine(g, s[0], s[1], s[2], amp * 0.8, ts, k + 2, '#a24bff', 6);
+    g.globalAlpha = 0.8; waveLine(g, s[0], s[1], s[2], amp, ts, k, '#5fa8ff', 2); g.globalAlpha = 0.7; waveLine(g, s[0], s[1], s[2], amp * 0.8, ts, k + 2, '#c08bff', 1.5);
+  });
+  g.restore();
+}
+/* ---------- dealer FICTIF: objets inventes, effets visuels locaux seulement (filtre d'ecran), aucune vraie substance ---------- */
+var DEALS = [
+  { id: 'fiole', e: '🧪', n: 'Fiole Néon', p: 15, col: [30, 120, 255], d: 'Filtre bleu pulsant' },
+  { id: 'brume', e: '🌀', n: 'Brume Violette', p: 20, col: [150, 60, 255], d: 'Filtre violet et halos' },
+  { id: 'sucre', e: '🍬', n: 'Sucre Cosmique', p: 25, col: [255, 212, 0], d: 'Filtre jaune-vert tagué' }
+];
+var dealFx = null;
+(function () {
+  var p = $('dealPanel'); if (!p) return; var h = document.createElement('div'); h.innerHTML = '<b>🕶️ Dealer (fictif)</b><p class="note">Objets inventés pour le jeu : un effet d\'écran de 45 s, rien d\'autre. Aucun vrai produit.</p>'; p.appendChild(h);
+  DEALS.forEach(function (d) { var b = document.createElement('button'); b.textContent = d.e + ' ' + d.n + ' · ' + d.p + '⚡ · ' + d.d; b.onclick = function () { if (me.coins < d.p) { feed('Pas assez de ⚡ pour ' + d.n + '.'); return; } WM.close('dealPanel'); setCoins(me.coins - d.p); dealFx = { d: d, until: Date.now() + 45000 }; feed(d.e + ' ' + d.n + ' : effet visuel pendant 45 s (objet fictif).'); }; p.appendChild(b); });
+})();
+function drawDeal(c, ts) {
+  if (!dealFx) return; var left = dealFx.until - Date.now(); if (left <= 0) { dealFx = null; return; }
+  var k = Math.min(1, left / 3000), pu = 0.5 + 0.5 * Math.sin(ts * 1.6), cl = dealFx.d.col, a = (0.14 + 0.1 * pu) * k;
+  c.fillStyle = 'rgba(' + cl[0] + ',' + cl[1] + ',' + cl[2] + ',' + a.toFixed(3) + ')'; c.fillRect(0, 0, vw, vh);
+  var gr = c.createRadialGradient(vw / 2, vh / 2, vh * 0.1, vw / 2, vh / 2, vh * 0.75); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(' + cl[0] + ',' + cl[1] + ',' + cl[2] + ',' + (0.35 * k).toFixed(3) + ')'); c.fillStyle = gr; c.fillRect(0, 0, vw, vh);
 }
 function drawNPCs(ts, dt) {
   var bx = 380 + Math.sin(ts * 0.4) * 140, by = 300; bartender.x = bx;
   var sh = bartender.shake > 0 ? Math.sin(ts * 28) * 6 * Math.min(1, bartender.shake) : 0; if (bartender.shake > 0) bartender.shake -= dt;
   drawAvatar(ctx, { x: bx + sh * 0.3, y: by, face: Math.PI / 2, c: '#2a2a2a', dance: bartender.shake > 0 ? 3 : 0 }, 'barman', ts);
   if (bartender.shake > 0) { ctx.font = '18px Arial'; ctx.textAlign = 'center'; ctx.fillText('🍸', bx + 22 + sh, by - 4); }
+  drawAvatar(ctx, { x: 1610, y: 1716, face: Math.PI / 2, c: '#2b2b2b', dance: 0 }, 'dealer', ts);
   if (!djId) drawAvatar(ctx, { x: DJPOS.x, y: DJPOS.y, face: Math.PI / 2, c: '#c9ced1', dance: 4, dj: true }, 'robotdj', ts);
   drawAvatar(ctx, { x: BOUNCER.x, y: BOUNCER.y, face: Math.PI / 2, c: '#0a0a0a', dance: 0 }, 'bouncer', ts);
   ctx.fillStyle = '#000'; ctx.fillRect(BOUNCER.x - 6, BOUNCER.y + 2, 12, 4);
@@ -872,50 +943,51 @@ function loop(t) {
   var k2 = 1 - Math.pow(0.002, dt); cam.x += (me.x - cam.x) * k2; cam.y += (me.y - (me.q ? 230 : 0) - cam.y) * k2;
   var hw = vw / 2 / zoom, hh = vh / 2 / zoom; cam.x = Math.max(hw, Math.min(W - hw, cam.x)); cam.y = Math.max(hh - 110, Math.min(H - hh, cam.y));
   var it = findInter(), pr = $('prompt'), ab = $('actBtn');
-  if (it) { pr.textContent = coarse ? it.label.replace(' (E)', '') : it.label; pr.classList.remove('hidden'); ab.classList.remove('hidden'); } else { pr.classList.add('hidden'); ab.classList.add('hidden'); }
+  if (it) { pr.textContent = coarse ? it.label.replace(' (E)', '') : it.label; pr.classList.remove('hidden'); ab.classList.remove('hidden'); pr.style.bottom = Math.round(innerHeight - $('btns').getBoundingClientRect().top + 8) + 'px'; } else { pr.classList.add('hidden'); ab.classList.add('hidden'); }
   draw(t, dt);
 }
 
 function startGame() {
   buildStatic(); resize(); started = true; $('hud').classList.remove('hidden'); $('fxBtn').style.opacity = fx ? 1 : 0.5; setCoins(me.coins);
   me.x = BOUNCER.x; me.y = BOUNCER.y + 60; cam.x = me.x; cam.y = me.y - 120;
-  join(); logChat('', 'Bienvenue dans VueClub, ' + me.name + '. Clique un joueur pour le bloquer ou le signaler.', true);
+  join(); logChat('', 'Bienvenue dans VUclub, ' + me.name + '. Clique un joueur pour le bloquer ou le signaler.', true);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !online) join(); });
   addEventListener('online', function () { if (!rejoinT) join(); });
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
-window.__vc = { club: CLUB, me: me, remotes: remotes, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale(), decks: DECKS, xf: XF, curB: curB ? curB.vid : null, ytBReady: ytBReady }; } };
-/* ---------- gestionnaire central des fenetres: un seul ouvert, bouton X, Echap, clic hors fenetre ---------- */
+window.__vc = { sv: function () { svApply(); }, svsize: function () { return SV.dims; }, club: CLUB, me: me, remotes: remotes, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale(), decks: DECKS, xf: XF, curB: curB ? curB.vid : null, ytBReady: ytBReady }; } };
+/* ---------- gestionnaire central des fenetres (wm.js): calques, politiques, un seul ouvert, X, Echap (element le plus haut seulement), clic hors fenetre ---------- */
 (function () {
-  var IDS = ['emoPanel', 'drinkPanel', 'chatPanel', 'musicPanel', 'help', 'pmenu'], stack = [];
-  function open(id) { return !$(id).classList.contains('hidden'); }
-  function closeP(id) { var p = $(id); p.classList.add('hidden'); stack = stack.filter(function (x) { return x !== id; }); if (id === 'chatPanel') try { $('chatIn').blur(); } catch (e) {} }
-  function closeTop() { for (var i = stack.length - 1; i >= 0; i--) { if (open(stack[i])) { closeP(stack[i]); return true; } } return false; }
+  var IDS = ['emoPanel', 'drinkPanel', 'chatPanel', 'musicPanel', 'help', 'pmenu', 'flyerPanel', 'dealPanel'];
+  ['top', 'btns'].forEach(function (id) { WM.register('hud-' + id, { el: $(id), layer: LAYERS.HUD_BASE, permanent: true }); WM.open('hud-' + id, 'init'); });
   IDS.forEach(function (id) {
     var p = $(id), x = document.createElement('button');
+    WM.register(id, { el: p, layer: LAYERS.MODAL, policy: 'EXCLUSIVE', place: id === 'pmenu' ? 'clamp' : 'dock-bottom', hcenter: id === 'musicPanel' || id === 'help', minH: id === 'pmenu' ? 62 : 120, onClose: function () { if (id === 'chatPanel') { try { $('chatIn').blur(); } catch (e) {} } } });
     x.className = 'xbtn'; x.type = 'button'; x.setAttribute('aria-label', 'Fermer'); x.textContent = '\u2715';
-    x.addEventListener('click', function (e) { e.stopPropagation(); closeP(id); });
+    x.addEventListener('click', function (e) { e.stopPropagation(); WM.close(id, 'bouton X'); });
     p.insertBefore(x, p.firstChild);
+    /* filet de securite: une mutation directe de la classe 'hidden' est adoptee par le gestionnaire (ouverture/fermeture normalisee) */
     new MutationObserver(function () {
-      if (open(id)) { // ouverture: ferme les autres (un seul systeme, pas de superposition)
-        if (stack[stack.length - 1] !== id) { IDS.forEach(function (o) { if (o !== id && open(o)) closeP(o); }); stack = stack.filter(function (s) { return s !== id; }); stack.push(id); }
-      } else stack = stack.filter(function (s) { return s !== id; });
+      var vis = !p.classList.contains('hidden');
+      if (vis && !WM.isOpen(id)) WM.open(id, 'adopte (mutation directe)'); else if (!vis && WM.isOpen(id)) WM.close(id, 'adopte (mutation directe)');
     }).observe(p, { attributes: true, attributeFilter: ['class'] });
   });
-  addEventListener('keydown', function (e) { if (e.key === 'Escape' && closeTop()) e.preventDefault(); });
+  addEventListener('keydown', function (e) { if (e.key === 'Escape' && WM.closeTop()) e.preventDefault(); });
   document.addEventListener('pointerdown', function (e) {
-    window.__panelWasOpen = stack.length > 0; if (!stack.length) return; var t = e.target;
-    if (t.closest && (t.closest('.panel') || t.closest('#btns') || t.closest('#top'))) return;
-    closeTop();
+    window.__panelWasOpen = WM.openIds().some(function (i) { return WM.wins[i].layer >= LAYERS.MODAL; }); if (!window.__panelWasOpen) return; var t = e.target;
+    if (t.closest && (t.closest('.panel') || t.closest('#btns') || t.closest('#top') || t.closest('#topvid'))) return;
+    WM.closeTop();
   }, true);
-  window.__closeAll = function () { IDS.forEach(closeP); };
+  window.__closeAll = function () { WM.closeAll('closeAll'); };
+  window.__vc.wm = WM;
+  WM.onResize('init');
 })();
 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 26, busy = false;
+  var BUILD = 28, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
