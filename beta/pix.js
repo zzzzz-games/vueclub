@@ -5,7 +5,7 @@ var VCPIX = (function () {
     rust0: '#5a2f1c', rust1: '#8f4a24', rust2: '#c0642c', olive0: '#2d3a2a', olive1: '#3f5136', olive2: '#566b45',
     n0: '#0b0b14', n1: '#10121f', n2: '#1a1e33', n3: '#262c4a', y: '#ffd400', g: '#7bd62a', t: '#12c8b8', p: '#ff3ea5', v: '#a24bff',
     w: '#e8e4d8', wood0: '#3d2517', wood1: '#4a2e1c', wood2: '#6a4128', wood3: '#8a5a30', wood4: '#c08850',
-    red0: '#4d101b', red1: '#5a1420', red2: '#7a1c2c', gold: '#d9a441', teal0: '#0e2c32', teal1: '#10343a'
+    red0: '#6a1828', red1: '#7a1c2c', red2: '#a02840', gold: '#d9a441', teal0: '#124650', teal1: '#16545e'
   };
   var FONT = {
     A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 10001 11110 10001 10001 11110', C: '01110 10001 10000 10000 10000 10001 01110',
@@ -73,7 +73,6 @@ var VCPIX = (function () {
     function bevelBox(ax, ay, aw, ah, fill, hi, lo) { r(ax, ay, aw, ah, fill); r(ax, ay, aw, 1, hi); r(ax, ay, 1, ah, hi); r(ax, ay + ah - 1, aw, 1, lo); r(ax + aw - 1, ay, 1, ah, lo); }
     function outline(ax, ay, aw, ah, col) { r(ax, ay, aw, 1, col); r(ax, ay + ah - 1, aw, 1, col); r(ax, ay, 1, ah, col); r(ax + aw - 1, ay, 1, ah, col); }
     function neonLine(x, y, w, h, col, thick) { var ax = A(x), ay = A(y), aw = A(w), ah = A(h), t = thick || 1;
-      r(ax, ay, aw, ah, P.ink);
       r(ax, ay, aw, t, col); r(ax, ay + ah - t, aw, t, col); r(ax, ay, t, ah, col); r(ax + aw - t, ay, t, ah, col); }
     function neonText(txt, x, y, sc, col, ot) { if (y < 1790) return; text(g, txt, x / 4, y / 4, sc, col, 1, { glow: col, out: ot || P.ink }); }
     function brickWall(x, y, w, h) {
