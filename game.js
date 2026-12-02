@@ -225,7 +225,8 @@ function toggle(id) { ['emoPanel', 'drinkPanel', 'pmenu'].forEach(function (p) {
 var emoP = $('emoPanel');
 EMOTES.forEach(function (e) { var b = document.createElement('button'); b.textContent = e; b.onclick = function () { doEmote(e); emoP.classList.add('hidden'); }; emoP.appendChild(b); });
 var drP = $('drinkPanel');
-DRINKS.forEach(function (d) { var b = document.createElement('button'); b.textContent = d.e + ' ' + d.n + ' · ' + d.p + '⚡'; b.onclick = function () { order(d); }; drP.appendChild(b); });
+function renderDrinks() { drP.innerHTML = ''; DRINKS.forEach(function (d) { var b = document.createElement('button'); b.textContent = d.e + ' ' + d.n + ' · ' + d.p + '⚡'; b.onclick = function () { order(d); }; drP.appendChild(b); }); }
+renderDrinks();
 $('emoBtn').onclick = function () { toggle('emoPanel'); };
 $('danceBtn').onclick = cycleDance;
 $('helpBtn').onclick = function () { $('help').classList.toggle('hidden'); };
@@ -353,6 +354,7 @@ function join() {
   ch.on('broadcast', { event: 'fog' }, function () { fogBurst = 1; });
   ch.on('broadcast', { event: 'rep' }, function (m) { onReport(m.payload); });
   ch.on('broadcast', { event: 'm' }, function (m) { onMusic(m.payload); });
+  ch.on('broadcast', { event: 'adm' }, function (m) { onAdmin(m.payload); });
   ch.on('broadcast', { event: 'ask' }, function () { if (me.dj) sendMusic(); });
   ch.on('presence', { event: 'sync' }, function () {
     var st = ch.presenceState(), ids = Object.keys(st), d = null;
@@ -451,10 +453,11 @@ $('vol').oninput = function () { if (ytReady) try { yt.setVolume(+$('vol').value
 $('mute').onclick = function () { muted = !muted; if (ytReady) try { muted ? yt.mute() : yt.unMute(); } catch (e) {} $('mute').textContent = muted ? 'Son' : 'Muet'; };
 function sendMusic() {
   var pos = 0; try { pos = yt && ytReady && cur ? yt.getCurrentTime() : 0; } catch (e) {}
-  net('m', { v: cur ? cur.vid : null, t: cur ? cur.title : '', pos: pos, pl: playing ? 1 : 0, q: queue.slice(0, 8) });
+  net('m', { i: myId, v: cur ? cur.vid : null, t: cur ? cur.title : '', pos: pos, pl: playing ? 1 : 0, q: queue.slice(0, 8) });
 }
 function onMusic(p) {
-  if (me.dj || !p) return;
+  if (me.dj || !p || !djId || p.i !== djId) return; // seul le DJ affiche dans la presence peut piloter la musique
+  var tn = now(); if (tn - (onMusic.last || 0) < 400) return; onMusic.last = tn; // anti-flood
   if (!ytReady) { pendingState = p; return; }
   var vid = typeof p.v === 'string' && /^[A-Za-z0-9_-]{11}$/.test(p.v) ? p.v : null;
   queue = Array.isArray(p.q) ? p.q.slice(0, 8).map(function (q) { return { vid: String(q.vid || '').slice(0, 11), title: String(q.title || '').slice(0, 100) }; }) : [];
@@ -467,6 +470,32 @@ function onMusic(p) {
   } catch (e) {}
   if (muted) try { yt.mute(); } catch (e) {}
   refreshMusicUI();
+}
+
+/* ---------- regie (Diffuseur): commandes signees ECDSA, verifiees par chaque client. Sans cle valide: tout est refuse (fail-closed). ---------- */
+var CLUB = { scene: 'auto', screen: '' }, admSeen = {}, admLastTs = {}, admBusy = Promise.resolve();
+var CLUB_SCENES = ['auto', 'blackout', 'red', 'amber', 'strobe', 'max'];
+function onAdmin(p) {
+  if (!p || typeof p.c !== 'string' || typeof p.s !== 'string' || typeof p.n !== 'string' || typeof p.sig !== 'string' || p.s.length > 1200 || p.n.length > 40 || p.sig.length > 200) return;
+  var ts = +p.ts; if (!isFinite(ts) || Math.abs(Date.now() - ts) > 120000) return; // fenetre +-2 min
+  if (typeof ZZAuth === 'undefined' || typeof ZZ_KEYS === 'undefined' || !ZZ_KEYS.pubs || !ZZ_KEYS.pubs.length) return;
+  var id = p.n; if (admSeen[id]) return;
+  admBusy = admBusy.then(function () { return ZZAuth.verify(ZZ_KEYS, 'zz-club:' + p.c + ':' + p.s + ':' + ts + ':' + p.n, p.sig); }).then(function (ok) {
+    if (!ok || admSeen[id]) return;
+    if (ts <= (admLastTs[p.c] || 0)) return; // ordre croissant par commande (anti rejeu)
+    admSeen[id] = 1; admLastTs[p.c] = ts; var ks = Object.keys(admSeen); if (ks.length > 300) delete admSeen[ks[0]];
+    var a; try { a = JSON.parse(p.s); } catch (e) { return; } if (!a || typeof a !== 'object') return;
+    applyAdmin(p.c, a);
+  }).catch(function () {});
+}
+function applyAdmin(c, a) {
+  if (c === 'state' || c === 'scene') { if (CLUB_SCENES.indexOf(a.scene) >= 0) CLUB.scene = a.scene; }
+  if (c === 'state' || c === 'screen') { if (typeof a.screen === 'string') CLUB.screen = a.screen.slice(0, 40); }
+  if (c === 'state' || c === 'prices') {
+    if (Array.isArray(a.prices)) { var ch2 = false; a.prices.slice(0, DRINKS.length).forEach(function (v, i) { v = +v; if (isFinite(v) && v >= 0 && v <= 999 && DRINKS[i].p !== Math.round(v)) { DRINKS[i].p = Math.round(v); ch2 = true; } }); if (ch2) renderDrinks(); }
+  }
+  if (c === 'state' || c === 'banner') { if (typeof a.banner === 'string' && a.banner && a.banner !== CLUB.banner) { CLUB.banner = a.banner.slice(0, 100); feed('📢 ' + CLUB.banner); logChat('', '📢 ' + CLUB.banner, true); } }
+  if (c === 'djoff' && me.dj) toggleDJ();
 }
 setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
 
@@ -589,7 +618,7 @@ function drawLabel(g, p, t) {
 }
 var beat = 0;
 function draw(t, dt) {
-  var ts = t / 1000, inten = (cur && playing) ? 1 : 0.45, bp = (ts * 124 / 60) % 1; beat = Math.pow(1 - bp, 3) * inten;
+  var ts = t / 1000, inten = CLUB.scene === 'blackout' ? 0.04 : CLUB.scene === 'max' ? 1.15 : (cur && playing) ? 1 : 0.45, bp = (ts * 124 / 60) % 1; beat = Math.pow(1 - bp, 3) * inten;
   camR.x = Math.round(cam.x / 2) * 2; camR.y = Math.round(cam.y / 2) * 2;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#030303'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(K, 0, 0, K, cv.width / 2 - camR.x * K, cv.height / 2 - camR.y * K);
@@ -622,6 +651,7 @@ function draw(t, dt) {
   // mirror ball (pixel)
   ctx.save(); ctx.translate(BALL.x, BALL.y); ctx.fillStyle = '#9aa'; ctx.fillRect(-20, -20, 40, 40); ctx.fillStyle = '#cdd'; for (var m = -2; m <= 1; m++) for (var m2 = -2; m2 <= 1; m2++) if ((m + m2) % 2 === 0) ctx.fillRect(m * 10, m2 * 10, 10, 10);
   ctx.fillStyle = '#fff'; ctx.fillRect(-12 + Math.round(Math.sin(ts * 3) * 6), -12, 8, 8); ctx.restore();
+  if (CLUB.screen) { ctx.globalAlpha = 1; ctx.fillStyle = '#050505'; ctx.fillRect(1100, 72, 400, 76); ctx.fillStyle = '#e8c27a'; ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center'; ctx.fillText(CLUB.screen, 1300, 120, 380); ctx.textAlign = 'start'; }
   var nf = fx ? 12 : 6; for (var f = 0; f < nf; f++) { var fxp = ((ts * (8 + f * 3) + f * 420) % (W + 600)) - 300, fyp = 200 + ((f * 337) % (H - 400)) + Math.sin(ts * 0.2 + f) * 60; ctx.globalAlpha = 0.09 + (fogBurst > 0 && f % 2 ? fogBurst * 0.15 : 0); ctx.drawImage(sprites.fog, fxp - 260, fyp - 200, 520, 400); }
   if (fogBurst > 0) { ctx.globalAlpha = Math.min(0.5, fogBurst * 0.5); ctx.drawImage(sprites.fog, 1100, 150, 700, 600); fogBurst -= dt * 0.15; }
   ctx.globalAlpha = 1;
@@ -633,6 +663,10 @@ function draw(t, dt) {
   c2.fillStyle = '#d9a441'; c2.fillText('Videur', BOUNCER.x, BOUNCER.y - 24);
   c2.setTransform(d, 0, 0, d, 0, 0);
   if (flash > 0) { c2.fillStyle = 'rgba(255,255,255,' + Math.min(1, flash * 0.8) + ')'; c2.fillRect(0, 0, vw, vh); flash -= dt * 2.5; }
+  if (CLUB.scene === 'blackout') { c2.fillStyle = 'rgba(0,0,0,0.5)'; c2.fillRect(0, 0, vw, vh); }
+  else if (CLUB.scene === 'red') { c2.fillStyle = 'rgba(150,20,10,0.22)'; c2.fillRect(0, 0, vw, vh); }
+  else if (CLUB.scene === 'amber') { c2.fillStyle = 'rgba(200,120,30,0.18)'; c2.fillRect(0, 0, vw, vh); }
+  else if (CLUB.scene === 'strobe' && fx && Math.floor(ts * 5) % 2 === 0) { c2.fillStyle = 'rgba(255,255,255,0.16)'; c2.fillRect(0, 0, vw, vh); } // max 2,5 flashs/s (sous le seuil photosensible de 3/s)
   c2.drawImage(vig, 0, 0, vw, vh);
 }
 function drawNPCs(ts, dt) {
@@ -728,7 +762,7 @@ window.__vc = { me: me, remotes: remotes };
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 14, busy = false;
+  var BUILD = 15, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
