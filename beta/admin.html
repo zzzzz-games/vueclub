@@ -8,7 +8,8 @@ button{background:#2a211b;color:#e8dcc8;border:1px solid #5a4a3a;border-radius:8
 button.on{background:#7a1f16;border-color:#c0392b}input{background:#15110e;color:#e8dcc8;border:1px solid #5a4a3a;border-radius:8px;padding:11px;font-size:16px;width:calc(100% - 26px)}
 #st{padding:10px;border-radius:8px;background:#1a1410;margin:8px 0}.ok{color:#7bd88f}.bad{color:#ff8a7a}.pr{display:flex;align-items:center;gap:6px}.pr input{width:70px}
 </style></head><body>
-<h1>VUE<span>CLUB</span> · Diffuseur</h1>
+<h1>VUE<span>CLUB</span> · Diffuseur <span style="font-size:13px;color:#d9a441">BETA</span></h1>
+<p style="font-size:13px;color:#d9a441;margin:0">Cette régie pilote la salle BETA : ouvre le jeu avec <a style="color:#e8c27a" href="index.html">beta/index.html</a>. Écran vidéo et auto-DJ ne marchent que là.</p>
 <div id="st">Vérification de la clé…</div>
 <div id="ctl" style="display:none">
 <h2>Lumières</h2><div id="scenes"></div>
@@ -22,7 +23,7 @@ button.on{background:#7a1f16;border-color:#c0392b}input{background:#15110e;color
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
-<script src="auth.js?v=24"></script><script src="world.js?v=24"></script>
+<script src="auth.js?v=25"></script><script src="world.js?v=25"></script>
 <script>
 var SUPA_URL='https://yascqopdkfglhslbnbmw.supabase.co',SUPA_KEY='sb_publishable_m2IiCyaE3hcW77y4ZNZOew_OwkZESAI';
 var ROOM='vueclub-beta-v1';try{var rq=new URLSearchParams(location.search).get('room');if(rq&&/^[a-z0-9]{3,12}$/.test(rq))ROOM='vueclub-t-'+rq;}catch(e){}
