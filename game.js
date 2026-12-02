@@ -303,7 +303,7 @@ cv.addEventListener('pointerdown', function (e) {
   var m = $('pmenu');
   if (!best) { m.classList.add('hidden'); return; }
   sel = best; var r = remotes[best];
-  m.innerHTML = '<b>' + esc(r.n) + '</b>'; m.style.left = Math.min(e.clientX, vw - 150) + 'px'; m.style.top = Math.min(e.clientY, vh - 130) + 'px';
+  var xb = m.querySelector('.xbtn'); m.innerHTML = '<b>' + esc(r.n) + '</b>'; if (xb) m.insertBefore(xb, m.firstChild); m.style.left = Math.min(e.clientX, vw - 150) + 'px'; m.style.top = Math.min(e.clientY, vh - 130) + 'px';
   [['🚫 Bloquer', blockSel], ['⚠️ Signaler', reportSel], ['Annuler', function () { m.classList.add('hidden'); }]].forEach(function (a) { var b = document.createElement('button'); b.className = 'small'; b.textContent = a[0]; b.onclick = a[1]; m.appendChild(b); });
   m.classList.remove('hidden');
 });
@@ -619,4 +619,30 @@ function startGame() {
 }
 resize(); requestAnimationFrame(loop);
 window.__vc = { me: me, remotes: remotes };
+/* ---------- gestionnaire central des fenetres: un seul ouvert, bouton X, Echap, clic hors fenetre ---------- */
+(function () {
+  var IDS = ['emoPanel', 'drinkPanel', 'chatPanel', 'musicPanel', 'help', 'pmenu'], stack = [];
+  function open(id) { return !$(id).classList.contains('hidden'); }
+  function closeP(id) { var p = $(id); p.classList.add('hidden'); stack = stack.filter(function (x) { return x !== id; }); if (id === 'chatPanel') try { $('chatIn').blur(); } catch (e) {} }
+  function closeTop() { for (var i = stack.length - 1; i >= 0; i--) { if (open(stack[i])) { closeP(stack[i]); return true; } } return false; }
+  IDS.forEach(function (id) {
+    var p = $(id), x = document.createElement('button');
+    x.className = 'xbtn'; x.type = 'button'; x.setAttribute('aria-label', 'Fermer'); x.textContent = '\u2715';
+    x.addEventListener('click', function (e) { e.stopPropagation(); closeP(id); });
+    p.insertBefore(x, p.firstChild);
+    new MutationObserver(function () {
+      if (open(id)) { // ouverture: ferme les autres (un seul systeme, pas de superposition)
+        if (stack[stack.length - 1] !== id) { IDS.forEach(function (o) { if (o !== id && open(o)) closeP(o); }); stack = stack.filter(function (s) { return s !== id; }); stack.push(id); }
+      } else stack = stack.filter(function (s) { return s !== id; });
+    }).observe(p, { attributes: true, attributeFilter: ['class'] });
+  });
+  addEventListener('keydown', function (e) { if (e.key === 'Escape' && closeTop()) e.preventDefault(); });
+  document.addEventListener('pointerdown', function (e) {
+    if (!stack.length) return; var t = e.target;
+    if (t.closest && (t.closest('.panel') || t.closest('#btns') || t.closest('#top'))) return;
+    closeTop();
+  }, true);
+  window.__closeAll = function () { IDS.forEach(closeP); };
+})();
+
 })();
