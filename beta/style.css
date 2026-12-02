@@ -69,3 +69,28 @@ button:active{background:#d9822b33}
 #sndBtn{background:#a82a1f;border:1px solid #d9822b;color:#fff;border-radius:14px;padding:4px 10px;font-size:13px;animation:pulse 1.4s infinite}
 @keyframes pulse{50%{opacity:.6}}
 #feed,#feed *,#prompt{pointer-events:none}
+
+/* palette de la page live (noir #111 / blanc), ambiance plus sombre - beta */
+#menu{background:radial-gradient(ellipse at 50% 20%,#161616 0,#050505 75%)}
+.card{border:1px solid #333;background:#111e;box-shadow:0 0 40px #0008,0 0 24px #4aa8ff22}
+#logo{display:block;margin:0 auto 6px;filter:drop-shadow(0 0 10px #4aa8ff66)}
+h1{font-size:44px;letter-spacing:3px;color:#fff;text-shadow:0 0 14px #4aa8ff88}
+h1 span{color:#fff;text-shadow:0 0 14px #4aa8ff88}
+.sub{color:#bbb}
+input{border:1px solid #333;background:#111}
+input:focus{border-color:#4aa8ff;box-shadow:0 0 10px #4aa8ff66}
+button{border:1px solid #555;background:#111d}
+button:active{background:#333}
+.big{background:#fff;color:#111;border:none;box-shadow:0 0 18px #4aa8ff55}
+#top{border:1px solid #333;background:#111d}
+
+/* v28: flyers, dealer fictif, palette graffiti jaune/vert/turquoise */
+#flyerPanel,#dealPanel{right:8px;bottom:120px;width:min(320px,calc(100vw - 16px));max-height:calc(100vh - 260px);overflow-y:auto;display:flex;flex-direction:column;gap:6px;border-color:#7bd62a;box-shadow:0 0 24px #7bd62a33}
+#dealPanel button{text-align:left;font-size:14px;padding:8px 10px}
+#flyerPanel a{color:#12c8b8;font-size:13px;padding:6px 0;min-height:32px;display:block}
+.note{font-size:12px;color:#bbb;margin:2px 0}
+.fls{display:flex;gap:8px}
+.fl{flex:1;min-height:88px;border-radius:4px;padding:6px;display:flex;flex-direction:column;justify-content:space-between;color:#111;transform:rotate(-2deg)}
+.fl i{font:italic 900 24px Arial,sans-serif;-webkit-text-stroke:1px #111}
+.fl span{font:700 11px Arial,sans-serif}
+.f1{background:#ffd400}.f2{background:#7bd62a;transform:rotate(2deg)}.f3{background:#12c8b8}
