@@ -12,7 +12,8 @@
   "dependencies": {
     "@colyseus/schema": "3.0.61",
     "colyseus": "0.16.5",
-    "express": "5.3.0"
+    "express": "5.3.0",
+    "livekit-server-sdk": "2.20.1"
   },
   "engines": {
     "node": ">=18"
