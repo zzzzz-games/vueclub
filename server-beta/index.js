@@ -5,6 +5,9 @@ const http = require('http');
 const express = require('express');
 const { Server, Room } = require('colyseus');
 const { Schema, MapSchema, defineTypes } = require('@colyseus/schema');
+const { AccessToken } = require('livekit-server-sdk');
+// sessions actives (joueurs presents, regie exclue) pour le jeton voix
+const activeSessions = new Set();
 
 const W = 2600, H = 2400, SPAWN = { x: 1300, y: 1680 }, BOUNCER = { x: 1300, y: 1910 };
 const MAX_SPEED = 340, KICK_MAX = 600;
@@ -88,6 +91,7 @@ class ClubRoom extends Room {
     p.dance = 0; p.sit = -1; p.dj = false; p.drink = ''; p.talk = false;
     p.q = true; p.qt = Date.now();
     this.state.players.set(client.sessionId, p);
+    activeSessions.add(client.sessionId);
   }
   tick(dt) {
     // file du videur: le premier depuis >1,1 s entre
@@ -113,12 +117,27 @@ class ClubRoom extends Room {
     }
     this.releaseDj(client.sessionId);
     this.state.players.delete(client.sessionId);
+    activeSessions.delete(client.sessionId);
     delete this.lastMove[client.sessionId];
   }
 }
 
 const app = express();
 app.get('/healthz', (req, res) => res.json({ ok: true }));
+// Jeton LiveKit pour la voix de proximite. Reserve aux joueurs connectes au club.
+// Cles dans les env Render (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET) ; 503 tant que non configure.
+app.get('/lk-token', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  const key = process.env.LIVEKIT_API_KEY, sec = process.env.LIVEKIT_API_SECRET;
+  if (!key || !sec || !process.env.LIVEKIT_URL) return res.status(503).json({ error: 'voix pas encore configuree' });
+  const id = String(req.query.id || ''), name = (String(req.query.name || 'clubber').slice(0, 24) || 'clubber');
+  if (!activeSessions.has(id)) return res.status(403).json({ error: 'session inconnue' });
+  try {
+    const at = new AccessToken(key, sec, { identity: id, name: name, ttl: '2h' });
+    at.addGrant({ roomJoin: true, room: 'vuclub-beta2', canPublish: true, canSubscribe: true });
+    res.json({ token: await at.toJwt(), url: process.env.LIVEKIT_URL });
+  } catch (e) { res.status(500).json({ error: 'token failed' }); }
+});
 const srv = http.createServer(app);
 const game = new Server({ server: srv });
 game.define('club', ClubRoom);
