@@ -2,7 +2,7 @@
    signalisation par le canal Supabase deja utilise. On n'entend que les joueurs proches; le volume baisse avec la distance. */
 var VCVOICE = (function () {
   var G = window.__vc, me = G.me, remotes = G.remotes, net = G.net, myId = G.myId, feed = G.feed, blocked = G.blocked;
-  var R_IN = 480, R_OUT = 620, MAXP = 5, MAXT = 60000;
+  var R_IN = 330, R_OUT = 430, MAXP = 5, MAXT = 60000;
   var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
   var stream = null, track = null, voiceOn = false, held = false, heldAt = 0, outs = {}, ins = {}, auds = {}, retry = {}, asking = false, st = { offers: 0, answers: 0, ice: 0, tracks: 0 };
   var ac = null, analyser = null, wdata = null, raf = 0, level = 0, anOut = null, wout = null;
@@ -56,7 +56,7 @@ var VCVOICE = (function () {
     if (!p || typeof p !== 'object' || p.t !== myId || typeof p.i !== 'string' || blocked[p.i] || !remotes[p.i]) return;
     var d = p.d, id = p.i;
     if (p.k === 'offer') {
-      if (!okSdp(d) || dist(id) > R_OUT + 250 || (!ins[id] && Object.keys(ins).length >= 8)) return;
+      if (!okSdp(d) || dist(id) > R_OUT + 180 || (!ins[id] && Object.keys(ins).length >= 8)) return;
       closeIn(id);
       var pc = new RTCPeerConnection(ICE), o = { pc: pc, pend: [] }; ins[id] = o;
       pc.ontrack = function (e) { st.tracks++; attach(id, e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track])); };
@@ -100,8 +100,8 @@ var VCVOICE = (function () {
     fxRatio = r;
     if (!ac || !gDry) return;
     var on = r > 1.001, t = ac.currentTime;
-    gDry.gain.setTargetAtTime(on ? 0 : 1, t, 0.02);
-    gFx.gain.setTargetAtTime(on ? 1.6 : 0, t, 0.02); /* leger gain de compensation */
+    gDry.gain.setTargetAtTime(on ? 0 : 1.7, t, 0.02);
+    gFx.gain.setTargetAtTime(on ? 2.4 : 0, t, 0.02); /* voix plus fortes (demande v42) */
     if (shifter) { shifter.stop(); shifter = null; }
     if (on) { shifter = buildShifter(r); shifter.out.connect(gFx); }
   }
@@ -145,7 +145,7 @@ var VCVOICE = (function () {
       Object.keys(outs).forEach(function (id) { if (!remotes[id] || blocked[id] || dist(id) > R_OUT) closeOut(id); });
     }
     Object.keys(ins).forEach(function (id) { if (!remotes[id] || blocked[id]) closeIn(id); });
-    Object.keys(auds).forEach(function (id) { var a = auds[id], d = dist(id); a.volume = (blocked[id] || d > R_OUT) ? 0 : Math.max(0, Math.min(1, Math.pow(1 - d / R_OUT, 1.5))); });
+    Object.keys(auds).forEach(function (id) { var a = auds[id], d = dist(id); a.volume = (blocked[id] || d > R_OUT) ? 0 : Math.max(0, Math.min(1, Math.pow(1 - d / R_OUT, 2))); });
   }
   setInterval(tick, 250);
   function bind() {
