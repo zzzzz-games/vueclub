@@ -503,7 +503,7 @@ function onMusic(p) {
   var pos = (+p.pos || 0) + 0.15, newVid = !cur || cur.vid !== vid;
   cur = { vid: vid, title: String(p.t || '').slice(0, 120) }; playing = !!p.pl;
   try {
-    if (newVid) { yt.loadVideoById({ videoId: vid, startSeconds: pos }); if (!playing) yt.pauseVideo(); }
+    if (newVid) { yt.loadVideoById({ videoId: vid, startSeconds: pos }); if (!playing) yt.pauseVideo(); if (playing && !me.dj) feed('🎵 ' + (cur.title || 'Nouveau morceau') + ' — si la musique ne démarre pas, touche le bouton 🔊.'); }
     else { var d = Math.abs(yt.getCurrentTime() - pos); if (playing && d > 2.5) yt.seekTo(pos, true); var st = yt.getPlayerState(); if (playing && st !== 1 && st !== 3) yt.playVideo(); if (!playing && st === 1) yt.pauseVideo(); }
   } catch (e) {}
   if (muted) try { yt.mute(); } catch (e) {}
@@ -617,7 +617,7 @@ function ambStart() {
 function unlockAudio() {
   ambStart();
   if (AMB && AMB.ac.state === 'running' && !audioOk) { audioOk = true; var b = $('sndBtn'); if (b) b.classList.add('hidden'); }
-  if (ytReady && playing) { try { if (!muted) yt.unMute(); yt.playVideo(); } catch (e) {} stuck = 0; $('sndBtn').classList.add('hidden'); }
+  if (ytReady && playing && cur) { try { if (!muted) yt.unMute(); var us = yt.getPlayerState(); if (us !== 1 && us !== 3) { yt.seekTo(Math.max(0, (yt.getCurrentTime() || 0)), true); yt.playVideo(); } } catch (e) {} stuck = 0; $('sndBtn').classList.add('hidden'); }
 }
 ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (ev) { addEventListener(ev, unlockAudio, true); });
 function kick(t) { var o = AMB.ac.createOscillator(), g = AMB.ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28); o.connect(g); g.connect(AMB.mlp); o.start(t); o.stop(t + 0.3); }
@@ -643,7 +643,7 @@ function ambTick() {
   AMB.mg.gain.setTargetAtTime(v, t, 0.3); AMB.mlp.frequency.setTargetAtTime(fc, t, 0.3);
   // detecte un lecteur YouTube bloque par l'autoplay mobile: bouton visible, un toucher = lecture avec son
   var sb = $('sndBtn');
-  if (ytReady && playing && cur) { var st = -2; try { st = yt.getPlayerState(); } catch (e) {} if (st === 1 || st === 3) { stuck = 0; if (audioOk) sb.classList.add('hidden'); } else if (++stuck > 8) { sb.textContent = '\uD83D\uDD0A Toucher pour activer la musique'; sb.classList.remove('hidden'); } }
+  if (ytReady && playing && cur) { var st = -2; try { st = yt.getPlayerState(); } catch (e) {} if (st === 1 || st === 3) { stuck = 0; if (audioOk) sb.classList.add('hidden'); } else if (++stuck > 4) { sb.textContent = '\uD83D\uDD0A Toucher pour activer la musique'; sb.classList.remove('hidden'); } }
   else { stuck = 0; sb.classList.add('hidden'); }
   if (ytReady && playing) { try { yt.setVolume(Math.round(+$('vol').value * (out ? 0.4 : near) * (DECKS ? Math.cos(XF * Math.PI / 2) : 1))); } catch (e) {} }
 }
@@ -1008,7 +1008,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 41, busy = false;
+  var BUILD = 42, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
