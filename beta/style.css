@@ -97,7 +97,9 @@ button:active{background:#333}
 
 /* v31 pixel UI */
 h1{font-family:"Press Start 2P",monospace;font-size:26px;letter-spacing:2px}
-button,.card,#top,#prompt,.panel,input{border-radius:0!important;font-family:"Courier New",ui-monospace,monospace;font-weight:700}
+button,.card,#top,#prompt,.panel,input{border-radius:0!important;font-weight:700}
+button,#top{font-family:"Courier New",ui-monospace,monospace}
+.card,#prompt,.panel,input,#feed,#chatLog,.bq,.note{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 button{box-shadow:3px 3px 0 #000;border:2px solid #f2f2f2}
 button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
 .card{border:3px solid #fff;box-shadow:6px 6px 0 #000;background:#0b0b14ee}
