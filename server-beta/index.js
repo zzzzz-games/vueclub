@@ -90,6 +90,8 @@ class ClubRoom extends Room {
     p.name = cleanStr(options && options.n, 14) || '?'; p.color = cleanStr(options && options.c, 9) || '#fff';
     p.dance = 0; p.sit = -1; p.dj = false; p.drink = ''; p.talk = false;
     p.q = true; p.qt = Date.now();
+    // anti-fantome: un meme pseudo ne peut etre present qu'une fois (retour apres coupure = l'ancien double disparait)
+    this.state.players.forEach((op, oid) => { if (op.name === p.name) { this.state.players.delete(oid); activeSessions.delete(oid); } });
     this.state.players.set(client.sessionId, p);
     activeSessions.add(client.sessionId);
   }
