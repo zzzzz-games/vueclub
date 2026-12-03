@@ -692,7 +692,7 @@ function drawAvatar(g, p, id, t) {
   g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(X - 16, GY - 4, 32, 16);
   var col = p.c || '#fff', skin = SKIN[hashI(id, 4)], hair = HAIR[hashI(id + 'h', 6)], ol = lumHex(col) < 40 ? '#6a6a78' : "#0a0a12";
   var st = Math.floor(tm * 8) & 1;
-  if (!sit) { var f1 = moving ? -4 - st : -4, f2 = moving ? -4 - (1 - st) : -4; F(-3, f1, 2, 2, '#14141c'); F(1, f2, 2, 2, '#14141c'); }
+  if (!sit) { var f1 = moving ? -4 - st * 2 : -4, f2 = moving ? -4 - (1 - st) * 2 : -4; F(-3, f1, 2, 2, '#14141c'); F(1, f2, 2, 2, '#14141c'); }
   F(-5, -4, 10, sit ? 5 : 6, ol); F(-3, -2, 6, 6, ol);
   var ex = Math.max(0, Math.round(S.lL * 1.2)), ex2 = Math.max(0, Math.round(S.lR * 1.2)), dv = Math.round(S.aL * 1.5), dv2 = Math.round(S.aR * 1.5);
   if (!sit) {
@@ -701,14 +701,16 @@ function drawAvatar(g, p, id, t) {
   }
   F(-4, sit ? -3 : -3, 8, sit ? 3 : 4, col);
   F(-4, sit ? -3 : -3, 8, 1, 'rgba(0,0,0,0.28)'); F(-4, sit ? -1 : 0, 8, 1, 'rgba(255,255,255,0.22)');
-  F(-2, -1, 4, 4, skin); F(-2, -1, 4, 3, hair); F(-2, 2, 1, 1, hair); F(1, 2, 1, 1, hair);
+  F(-2, -1, 4, 4, skin); F(-2, -1, 4, 3, hair);
+  if (dir === 'U') { F(-2, 2, 4, 2, hair); }
+  else { F(-2, 2, 1, 1, hair); F(1, 2, 1, 1, hair); F(-1, 2, 1, 1, '#14141c'); F(0, 2, 1, 1, '#14141c'); }
   if (p.dj) { F(-3, 0, 1, 2, '#c9ced1'); F(2, 0, 1, 2, '#c9ced1'); F(-2, -1, 4, 1, '#c9ced1'); }
   if (id === 'bouncer' || id === 'dealer') { F(-2, 2, 4, 1, '#000'); }
   if (p.drink) { F(6 + ex2, 0 + dv2, 2, 2, '#ff3ea5'); F(6 + ex2, 0 + dv2, 1, 1, '#fff'); }
 }
 
 function drawLabel(g, p, t) {
-  g.font = 'bold 12px "Courier New",monospace'; g.textAlign = 'center'; var nm = p.n || '?';
+  g.font = 'bold 12px Arial,sans-serif'; g.textAlign = 'center'; var nm = p.n || '?';
   g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(nm, p.x, p.y - 26); g.fillStyle = p.self ? '#7dffb0' : '#fff'; g.fillText(nm, p.x, p.y - 26);
   if (p.talk) { g.font = '15px Arial'; g.textAlign = 'center'; g.fillText('🎙️', p.x + (g.measureText(nm).width / 2) + 14, p.y - 22); }
   var yy = p.y - 40;
@@ -998,7 +1000,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 38, busy = false;
+  var BUILD = 39, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
