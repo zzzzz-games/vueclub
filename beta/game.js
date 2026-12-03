@@ -486,9 +486,13 @@ $('ytForm').onsubmit = function (e) {
   $('ytErr').textContent = '';
   titleFor(vid, function (title) { var it = { vid: vid, title: title }; if (!cur) djPlay(it); else { queue.push(it); sendMusic(); refreshMusicUI(); } });
 };
+var seekDrag = false;
+$('seek').addEventListener('pointerdown', function () { seekDrag = true; });
+addEventListener('pointerup', function () { seekDrag = false; });
+$('seek').oninput = function () { if (!me.dj || !cur || !ytReady) return; try { var dur = yt.getDuration(); if (dur > 0) { yt.seekTo(dur * (+$('seek').value) / 1000, true); sendMusic(); } } catch (e) {} };
 $('pp').onclick = function () { if (!me.dj || !cur) return; playing = !playing; try { playing ? yt.playVideo() : yt.pauseVideo(); } catch (e) {} sendMusic(); };
 $('nx').onclick = function () { if (me.dj) djNext(); };
-$('vol').oninput = function () { if (ytReady) try { yt.setVolume(+$('vol').value); } catch (e) {} };
+$('vol').oninput = function () { lastVol = -1; if (ytReady) try { yt.setVolume(+$('vol').value); } catch (e) {} };
 $('mute').onclick = function () { muted = !muted; if (ytReady) try { muted ? yt.mute() : yt.unMute(); } catch (e) {} $('mute').textContent = muted ? 'Son' : 'Muet'; };
 function sendMusic() {
   var pos = 0; try { pos = yt && ytReady && cur ? yt.getCurrentTime() : 0; } catch (e) {}
@@ -595,7 +599,7 @@ setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
 
 /* ---------- moteur audio: ambiance rue/interieur + boucle house synthetique (secours quand aucun DJ ne joue), synchronisee sur l'horloge ---------- */
 var AMBIANCE_ON = false; // false = silence total tant qu'aucun DJ ne joue (synthe + ambiance rue/basses coupes)
-var stuck = 0, AMB = null, BPM = 124, nextBeat = 0, audioOk = false;
+var stuck = 0, AMB = null, BPM = 124, nextBeat = 0, audioOk = false, lastVol = -1;
 function ambStart() {
   var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try {
@@ -645,7 +649,11 @@ function ambTick() {
   var sb = $('sndBtn');
   if (ytReady && playing && cur) { var st = -2; try { st = yt.getPlayerState(); } catch (e) {} if (st === 1 || st === 3) { stuck = 0; if (audioOk) sb.classList.add('hidden'); } else if (++stuck > 4) { sb.textContent = '\uD83D\uDD0A Toucher pour activer la musique'; sb.classList.remove('hidden'); } }
   else { stuck = 0; sb.classList.add('hidden'); }
-  if (ytReady && playing) { try { yt.setVolume(Math.round(+$('vol').value * (out ? 0.4 : near) * (DECKS ? Math.cos(XF * Math.PI / 2) : 1))); } catch (e) {} }
+  /* v43: la musique du DJ reste au MEME volume partout sur la map, stable (plus d'attenuation distance/dehors, plus de re-reglage permanent) */
+  /* barre de progression: suit la lecture; le DJ peut la tirer, synchronise pour tous via sendMusic */
+  try { var sk = $('seek'); sk.disabled = !me.dj; if (ytReady && cur && !seekDrag) { var du = yt.getDuration(); sk.value = du > 0 ? Math.round(yt.getCurrentTime() / du * 1000) : 0; } } catch (e) {}
+  var wantVol = Math.round(+$('vol').value * (DECKS ? Math.cos(XF * Math.PI / 2) : 1));
+  if (ytReady && playing && wantVol !== lastVol) { lastVol = wantVol; try { yt.setVolume(wantVol); } catch (e) {} }
 }
 setInterval(ambTick, 300);
 setInterval(function () { if (DECKS && ytB && ytBReady && curB && playingB) { try { var v = Math.round(+$('vol').value * (near2()) * Math.sin(XF * Math.PI / 2)); ytB.setVolume(v); } catch (e) {} } }, 300);
@@ -1008,7 +1016,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 42, busy = false;
+  var BUILD = 43, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
