@@ -712,7 +712,14 @@ function drawAvatar(g, p, id, t) {
 function drawLabel(g, p, t) {
   g.font = 'bold 12px Arial,sans-serif'; g.textAlign = 'center'; var nm = p.n || '?';
   g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(nm, p.x, p.y - 26); g.fillStyle = p.self ? '#7dffb0' : '#fff'; g.fillText(nm, p.x, p.y - 26);
-  if (p.talk) { g.font = '15px Arial'; g.textAlign = 'center'; g.fillText('🎙️', p.x + (g.measureText(nm).width / 2) + 14, p.y - 22); }
+  if (p.talk) {
+    /* haut-parleur au-dessus du personnage (dessine par le code) + ondes animees */
+    var sx = p.x, sy = p.y - 40, ph = (t % 900) / 900;
+    g.beginPath(); g.moveTo(sx - 8, sy - 3); g.lineTo(sx - 4, sy - 3); g.lineTo(sx + 1, sy - 7); g.lineTo(sx + 1, sy + 7); g.lineTo(sx - 4, sy + 3); g.lineTo(sx - 8, sy + 3); g.closePath();
+    g.fillStyle = '#fff'; g.lineWidth = 2; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.stroke(); g.fill();
+    for (var wv = 0; wv < 2; wv++) { var rr = 5 + ((ph + wv * 0.5) % 1) * 8, al = 1 - ((ph + wv * 0.5) % 1);
+      g.beginPath(); g.arc(sx + 2, sy, rr, -0.95, 0.95); g.strokeStyle = 'rgba(255,255,255,' + (al * 0.9).toFixed(2) + ')'; g.lineWidth = 2; g.stroke(); }
+  }
   var yy = p.y - 40;
   if (p.bubble && p.bubble.until > t) {
     var txt = p.bubble.t.length > 44 ? p.bubble.t.slice(0, 44) + '…' : p.bubble.t; g.font = 'bold 16px Arial,sans-serif'; var w = Math.min(260, g.measureText(txt).width + 22);
@@ -1001,7 +1008,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 40, busy = false;
+  var BUILD = 41, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
