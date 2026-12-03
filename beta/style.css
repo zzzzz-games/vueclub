@@ -114,3 +114,6 @@ button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
 #pttWave.hidden{display:none}
 
 #vfx{display:block;margin:0 auto 4px;background:#0a0a12;color:#e8e8f0;border:2px solid #12c8b8;border-radius:6px;font:inherit;font-size:13px;padding:3px 6px;max-width:180px}
+
+/* v45: le drag des sliders etait pris pour un scroll sur mobile */
+#seek, #vol { touch-action: none; }
