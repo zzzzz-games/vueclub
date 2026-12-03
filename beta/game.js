@@ -189,7 +189,7 @@ function toggle(id) { WM.toggle(id); }
 var emoP = $('emoPanel');
 EMOTES.forEach(function (e) { var b = document.createElement('button'); b.textContent = e; b.onclick = function () { doEmote(e); emoP.classList.add('hidden'); }; emoP.appendChild(b); });
 var drP = $('drinkPanel');
-function renderDrinks() { drP.innerHTML = ''; DRINKS.forEach(function (d) { var b = document.createElement('button'); b.textContent = d.e + ' ' + d.n + ' · ' + d.p + '⚡'; b.onclick = function () { order(d); }; drP.appendChild(b); }); }
+function renderDrinks() { drP.innerHTML = ''; if (!welcomed) { var g0 = document.createElement('button'); g0.textContent = '\ud83c\udf81 Verre de bienvenue offert'; g0.onclick = function () { welcomed = true; me.drink = '\ud83c\udf78'; addDrunk(10); addPop(2); bartender.shake = 1.2; sendPos(true); WM.close('drinkPanel'); feed('\ud83c\udf78 Le barman te tend ton verre offert. Bienvenue !'); renderDrinks(); setTimeout(function () { if (me.drink === '\ud83c\udf78') { me.drink = ''; sendPos(true); } }, 25000); }; drP.appendChild(g0); } DRINKS.forEach(function (d) { var b = document.createElement('button'); b.textContent = d.e + ' ' + d.n + ' · ' + d.p + '⚡'; b.onclick = function () { order(d); }; drP.appendChild(b); }); }
 renderDrinks();
 $('emoBtn').onclick = function () { toggle('emoPanel'); };
 $('danceBtn').onclick = cycleDance;
@@ -473,7 +473,7 @@ function refreshMusicUI() {
 function toggleDJ() {
   if (me.dj) { djStop(); me.dj = false; track(); sendPos(true); refreshMusicUI(); feed('Tu as quitté les platines.'); return; }
   if (djId && djId !== myId && !djStale()) { feed('🎧 Un DJ est déjà aux platines.'); WM.open('musicPanel'); return; }
-  djSince = Date.now(); me.dj = true; me.sit = -1; me.dance = 0; track(); sendPos(true);
+  djSince = Date.now(); me.dj = true; me.sit = -1; me.dance = 0; track(); sendPos(true); try { WM.open('musicPanel'); } catch (e) {}
   WM.open('musicPanel'); refreshMusicUI(); feed('🎧 Tu es aux platines. Ajoute un lien YouTube.');
 }
 $('djBtn').onclick = function () { if (me.dj) toggleDJ(); else if (djId && !djStale()) feed('🎧 Un DJ est déjà aux platines.'); else toggleDJ(); };
@@ -840,7 +840,14 @@ function draw(t, dt) {
   list.forEach(function (it) { var p = it[1]; if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 80 || p.y > vy1 + 60) return; drawAvatar(ctx, p, it[0], ts); });
   ctx.fillStyle = 'rgba(8,6,28,0.15)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  if (!CLUB.video) { ctx.globalAlpha = 1; ctx.fillStyle = '#060404'; ctx.fillRect(1092, 64, 416, 92); var sc = CLUB.screen ? String(CLUB.screen).toUpperCase().slice(0, 16) : ''; VCPIX.text(ctx, 'ECRAN GEANT', 1300, 84, 1, '#e8c27a', 4, { out: '#060404' }); if (sc) VCPIX.text(ctx, sc, 1300, 116, 1, '#b79a6a', 4, {}); else { VCPIX.text(ctx, 'AUCUNE VIDEO', 1300, 112, 1, '#b79a6a', 4, {}); VCPIX.text(ctx, 'POUR LE MOMENT', 1300, 132, 1, '#7a6a4a', 4, {}); } }
+  if (!CLUB.video) { ctx.globalAlpha = 1; ctx.fillStyle = '#060404'; ctx.fillRect(1092, 64, 416, 92);
+    var lx = 1168, ly = 132;
+    ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(lx, ly, 30, Math.PI, 2 * Math.PI); ctx.stroke();
+    for (var tk = 0; tk <= 4; tk++) { var ta = Math.PI + tk * Math.PI / 4; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx + Math.cos(ta) * 24, ly + Math.sin(ta) * 24); ctx.lineTo(lx + Math.cos(ta) * 30, ly + Math.sin(ta) * 30); ctx.stroke(); }
+    ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(lx, ly, 30, -Math.PI / 4, 0); ctx.stroke();
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 16, ly - 22); ctx.stroke();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(lx, ly, 4, 0, 6.29); ctx.fill();
+    VCPIX.text(ctx, 'VUCLUB', 1348, 116, 1, '#ffffff', 4, { out: '#060404' }); }
   else if (CLUB.screen) { ctx.globalAlpha = 1; ctx.fillStyle = '#050505'; ctx.fillRect(1100, 72, 400, 76); VCPIX.text(ctx, String(CLUB.screen).toUpperCase().slice(0, 15), 1300, 112, 1, '#e8c27a', 4, {}); }
   try { drawWaves(ts); } catch (e) {}
   var nf = fx ? 12 : 6; for (var f = 0; f < nf; f++) { var fxp = ((ts * (8 + f * 3) + f * 420) % (W + 600)) - 300, fyp = 200 + ((f * 337) % (H - 400)) + Math.sin(ts * 0.2 + f) * 60; ctx.globalAlpha = 0.09 + (fogBurst > 0 && f % 2 ? fogBurst * 0.15 : 0); ctx.drawImage(sprites.fog, fxp - 260, fyp - 200, 520, 400); }
@@ -929,7 +936,6 @@ function loop(t) {
   bouncerTick();
   // earn coins: dancing on the dance floor
   if (me.dance && !me.q && me.x > DANCE.x && me.x < DANCE.x + DANCE.w && me.y > DANCE.y && me.y < DANCE.y + DANCE.h) { danceAcc += dt; if (danceAcc >= 5) { danceAcc = 0; setCoins(me.coins + 3); addPop(2); feed('+3 ⚡ (tu danses sur la piste)'); } }
-  if (!welcomed && !me.q && me.y < 1780) { welcomed = true; me.drink = '\ud83c\udf78'; addDrunk(10); sendPos(true); feed('\ud83c\udf78 Bienvenue au VUclub ! La maison t\'offre un verre.'); }
   drunkAcc += dt; if (drunkAcc >= 2) { drunkAcc = 0; if (drunk > 0) drunk--; }
   var bl = drunk > 10 ? Math.min(2.5, drunk / 40) : 0; cv.style.filter = bl ? 'blur(' + bl.toFixed(1) + 'px)' : '';
   if (!me.q) { presAcc += dt; if (presAcc >= 60) { presAcc = 0; setCoins(me.coins + 5); feed('+5 ⚡ (présence dans le club)'); } }
@@ -948,7 +954,7 @@ function loop(t) {
   var k2 = 1 - Math.pow(0.002, dt); cam.x += (me.x - cam.x) * k2; cam.y += (me.y - (me.q ? 230 : 0) - cam.y) * k2;
   var hw = vw / 2 / zoom, hh = vh / 2 / zoom; cam.x = Math.max(hw, Math.min(W - hw, cam.x)); cam.y = Math.max(hh - 110, Math.min(H - hh, cam.y));
   var it = findInter(), pr = $('prompt'), ab = $('actBtn');
-  if (it) { pr.textContent = coarse ? it.label.replace(' (E)', '') : it.label; pr.classList.remove('hidden'); ab.classList.remove('hidden'); pr.style.bottom = Math.round(innerHeight - $('btns').getBoundingClientRect().top + 8) + 'px'; } else { pr.classList.add('hidden'); ab.classList.add('hidden'); }
+  if (it) { ab.classList.remove('hidden'); } else { ab.classList.add('hidden'); } pr.classList.add('hidden');
   draw(t, dt);
 }
 
@@ -992,7 +998,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 37, busy = false;
+  var BUILD = 38, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
