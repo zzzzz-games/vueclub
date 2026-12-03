@@ -64,7 +64,7 @@ var VCVOICE = (function () {
   function acquireMic(speakAfter) { // permission demandee au premier appui, pas au chargement
     var r = room; if (!r || micTrack || acquiring) return;
     acquiring = true;
-    r.localParticipant.setMicrophoneEnabled(true, { echoCancellation: false, noiseSuppression: false, autoGainControl: false })
+    r.localParticipant.setMicrophoneEnabled(true, { echoCancellation: true, noiseSuppression: true, autoGainControl: true }) // EC/NS/AGC : la musique des haut-parleurs ne ressort pas dans le micro (55237144). Capture JAMAIS relachee entre les appuis (jingle Android).
       .then(function (pub) {
         acquiring = false;
         if (room !== r) return; // salle remplacee entre-temps
