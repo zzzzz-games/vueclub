@@ -1,0 +1,20 @@
+{
+  "name": "vuclub-beta-server",
+  "version": "1.0.0",
+  "description": "VUclub beta2 game server (Colyseus)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@colyseus/schema": "3.0.61",
+    "colyseus": "0.16.5",
+    "express": "5.3.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
