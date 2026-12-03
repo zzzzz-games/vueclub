@@ -1,13 +1,18 @@
-/* VUclub beta2 — voix de proximite via LiveKit (SFU, gratuit).
-   Appuyer-pour-parler : la capture micro reste OUVERTE entre les pressions
-   (jamais de track.stop()) pour eviter le jingle/coupure Android (54055034).
+/* VUclub beta2 — voix de proximite via LiveKit (SFU, gratuit), version fiabilisee.
+   PTT : la capture micro reste OUVERTE entre les pressions (jamais de track.stop())
+   pour eviter le jingle/coupure Android (54055034).
+   Ecoute et micro independants : un micro refuse n'empeche pas d'entendre.
+   Permission micro demandee au PREMIER appui sur Parler, pas au chargement (54870662).
+   Reconnexion automatique (backoff) sur echec, deconnexion LiveKit, retour
+   d'arriere-plan ou changement d'identite Colyseus.
    La musique reste sur YouTube, la voix sur LiveKit : canaux separes (54239666).
-   Cache derriere ?voice=1 tant que non teste sur vrai appareil.
-   Le volume de chaque voix baisse avec la distance dans le club. */
+   Cache derriere ?voice=1 tant que non teste sur vrai appareil. */
 var VCVOICE = (function () {
   var ON = /[?&]voice=1/.test(location.search);
   var room = null, connecting = false, micTrack = null, talking = false, btn = null;
-  var curId = null, rejoinFeedShown = false, micGranted = false, acquiring = false, wantTalk = false, deniedAt = 0;
+  var curId = null, rejoinFeedShown = false, soundHintShown = false;
+  var micGranted = false, acquiring = false, wantTalk = false, deniedAt = 0;
+  var retryT = 0, tries = 0, gen = 0, stopped = false;
   var R_IN = 330, R_OUT = 430;
   var auds = {}; // identity -> HTMLAudioElement
   function feed(t) { try { if (window.__vc && window.__vc.feed) window.__vc.feed(t); } catch (e) {} }
@@ -27,8 +32,22 @@ var VCVOICE = (function () {
       document.head.appendChild(s);
     });
   }
+  function schedule(ms) { if (retryT || stopped) return; retryT = setTimeout(function () { retryT = 0; join(); }, ms); }
+  function backoff() { tries++; return Math.min(15000, 1500 * Math.pow(1.6, tries - 1)); }
+  function paint(on) { if (!btn) return; btn.style.background = on ? '#d22c' : '#111b'; btn.textContent = on ? '🎙 EN DIRECT' : '🎙 Parler'; }
+  function dropAud(id) { var el = auds[id]; if (el) { try { el.pause(); } catch (e) {} el.remove(); delete auds[id]; } }
+  function kick() { try { if (room) room.startAudio(); } catch (e) {} Object.keys(auds).forEach(function (k) { auds[k].play().catch(function () {}); }); }
+
+  function leaveRoom() { // coupe tout proprement et invalide les connexions en cours
+    gen++; connecting = false;
+    var r = room; room = null; curId = null; micTrack = null;
+    if (talking) { talking = false; paint(false); }
+    Object.keys(auds).forEach(dropAud);
+    if (r) { try { r.disconnect(); } catch (e) {} }
+  }
+
   function mkBtn() {
-    if (btn) return;
+    if (btn) return; // une seule fois, meme apres plusieurs reconnexions
     btn = document.createElement('button'); btn.id = 'micBtn';
     btn.textContent = '🎙 Parler'; btn.setAttribute('aria-label', 'Appuyer pour parler');
     btn.style.cssText = 'position:fixed;right:10px;bottom:150px;z-index:40;padding:12px 14px;border-radius:12px;border:2px solid #0ff3;background:#111b;color:#fff;font:bold 14px monospace;touch-action:none;user-select:none;-webkit-user-select:none;';
@@ -36,89 +55,127 @@ var VCVOICE = (function () {
     var up = function (e) { e.preventDefault(); ptt(false); };
     btn.addEventListener('pointerdown', dn); btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', up); btn.addEventListener('pointerleave', up);
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); }); // appui long Android
     document.body.appendChild(btn);
   }
-  function join() {
-    if (!ON || room || connecting) return;
-    if (!btn) mkBtn(); // bouton visible des le depart, meme si la connexion voix echoue
-    if (!window.__room || !myId()) { setTimeout(join, 1500); return; }
-    connecting = true;
-    loadLib().then(function (ok) {
-      if (!ok) { feed('🎙 Voix indisponible (lib).'); connecting = false; return; }
-      var wantId = myId();
-      return fetch(servHttp() + '/lk-token?id=' + encodeURIComponent(wantId) + '&name=' + encodeURIComponent(myName()))
-        .then(function (r) { if (!r.ok) throw new Error('token ' + r.status); return r.json(); })
-        .then(function (j) {
-          room = new LivekitClient.Room({ adaptiveStream: false, dynacast: false });
-          room.on('trackSubscribed', function (track, pub, part) {
-            if (track.kind !== 'audio') return;
-            var el = track.attach(); el.setAttribute('data-lk', part.identity); auds[part.identity] = el; document.body.appendChild(el);
-            el.play().catch(function () {}); // si bloque (autoplay), la boucle + le moindre geste relancent
-          });
-          room.on('trackUnsubscribed', function (track, pub, part) { if (track.kind === 'audio') { track.detach().forEach(function (el) { el.remove(); }); delete auds[part.identity]; } });
-          room.on('participantDisconnected', function (p) { var el = auds[p.identity]; if (el) { el.remove(); delete auds[p.identity]; } });
-          return room.connect(j.url, j.token);
-        })
-        .then(function () {
-          curId = wantId; connecting = false;
-          mkBtn(); // le bouton Parler s'affiche TOUJOURS, micro demande seulement au premier appui
-          if (!rejoinFeedShown) feed('🎙 Voix prête : maintiens « Parler » (la 1re fois, autorise le micro).'); rejoinFeedShown = true;
-          if (micGranted) acquireMic(false); // reconnexion : republier le micro sans redemander
-        })
-        .catch(function (e) { connecting = false; room = null; feed('🎙 Connexion voix en échec, nouvel essai…'); setTimeout(function () { if (!room) join(); }, 6000); });
-    });
-  }
-  function micOpts() { return { echoCancellation: false, noiseSuppression: false, autoGainControl: false }; }
-  function acquireMic(speakAfter) { // demande la permission au premier appui, pas au chargement
-    if (!room || micTrack || acquiring) return;
+
+  function acquireMic(speakAfter) { // permission demandee au premier appui, pas au chargement
+    var r = room; if (!r || micTrack || acquiring) return;
     acquiring = true;
-    room.localParticipant.setMicrophoneEnabled(true, micOpts())
+    r.localParticipant.setMicrophoneEnabled(true, { echoCancellation: false, noiseSuppression: false, autoGainControl: false })
       .then(function (pub) {
-        micTrack = pub && pub.track ? pub.track : null; micGranted = true; acquiring = false;
+        acquiring = false;
+        if (room !== r) return; // salle remplacee entre-temps
+        micTrack = pub && pub.track ? pub.track : null; micGranted = true;
         if (!micTrack) return;
-        if (speakAfter && wantTalk) { micTrack.unmute(); talking = true; try { if (window.__room) window.__room.send('tk', { on: true }); } catch (e) {} if (btn) { btn.style.background = '#d22c'; btn.textContent = '🎙 EN DIRECT'; } }
+        if (speakAfter && wantTalk) { talking = true; micTrack.unmute(); try { if (window.__room) window.__room.send('tk', { on: true }); } catch (e) {} paint(true); }
         else micTrack.mute();
       })
-      .catch(function (e) {
-        acquiring = false; talking = false;
-        if (btn) { btn.style.background = '#111b'; btn.textContent = '🎙 Parler'; }
+      .catch(function () {
+        acquiring = false; talking = false; paint(false);
         var t = Date.now(); if (t - deniedAt > 4000) { deniedAt = t;
-          feed("🎙 Micro refusé. Autorise-le puis réessaie : Réglages Android → Applis → Brave → Autorisations → Microphone. Dans Brave : icône 🔒/🛡 à gauche de l'adresse → Autorisations → Micro.");
+          feed("🎙 Micro refusé. Autorise-le puis réessaie : Réglages Android → Applis → Brave → Autorisations → Microphone. Dans Brave : icône 🔒/🛡 à gauche de l'adresse → Autorisations → Micro. Tu peux écouter sans micro.");
         }
       });
   }
+
+  function wire(r) { // handlers poses AVANT connect() : les pistes deja presentes sont recues
+    var E = LivekitClient.RoomEvent;
+    r.on(E.TrackSubscribed, function (track, pub, part) {
+      if (track.kind !== 'audio') return;
+      dropAud(part.identity); // jamais deux elements pour la meme personne
+      var el = track.attach(); el.volume = 0; // silence tant que la boucle n'a pas calcule la distance
+      el.setAttribute('data-lk', part.identity); auds[part.identity] = el; document.body.appendChild(el);
+      el.play().catch(function () {});
+    });
+    r.on(E.TrackUnsubscribed, function (track, pub, part) {
+      if (track.kind !== 'audio') return;
+      track.detach().forEach(function (el) { el.remove(); if (auds[part.identity] === el) delete auds[part.identity]; });
+    });
+    r.on(E.ParticipantDisconnected, function (p) { dropAud(p.identity); });
+    r.on(E.Disconnected, function () { if (r !== room) return; leaveRoom(); schedule(backoff()); });
+    r.on(E.Reconnected, function () { kick(); });
+    r.on(E.AudioPlaybackStatusChanged, function () {
+      if (!r.canPlaybackAudio && !soundHintShown) { soundHintShown = true; feed('🔈 Touche l’écran une fois pour activer le son des autres joueurs.'); }
+    });
+  }
+
+  function join() {
+    if (!ON || stopped || room || connecting) return;
+    if (!btn) mkBtn(); // bouton visible meme si la connexion voix echoue
+    if (!window.__room || !myId()) { schedule(1500); return; }
+    connecting = true;
+    var my = ++gen, wantId = myId(), r = null;
+    loadLib().then(function (ok) {
+      if (!ok) throw new Error('lib');
+      return fetch(servHttp() + '/lk-token?id=' + encodeURIComponent(wantId) + '&name=' + encodeURIComponent(myName()));
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('token ' + resp.status);
+      return resp.json();
+    }).then(function (j) {
+      if (my !== gen) throw new Error('obsolete');
+      r = new LivekitClient.Room({ adaptiveStream: false, dynacast: false });
+      wire(r);
+      return r.connect(j.url, j.token);
+    }).then(function () {
+      if (my !== gen) { try { r.disconnect(); } catch (x) {} throw new Error('obsolete'); }
+      room = r; curId = wantId; connecting = false; tries = 0; talking = false;
+      mkBtn(); paint(false); kick();
+      if (!rejoinFeedShown) { rejoinFeedShown = true; feed('🎙 Voix prête : maintiens « Parler » (la 1re fois, autorise le micro).'); }
+      if (micGranted) acquireMic(false); // reconnexion : republier le micro sans redemander
+    }).catch(function (e) {
+      if (my !== gen) { if (r) { try { r.disconnect(); } catch (x) {} } return; } // remplace entre-temps
+      connecting = false;
+      if (r && r !== room) { try { r.disconnect(); } catch (x) {} }
+      if (tries === 0) feed('🎙 Voix indisponible (' + (e && e.message ? e.message : 'erreur') + '), nouvelle tentative…');
+      schedule(backoff());
+    });
+  }
+
   function ptt(down) {
     wantTalk = down;
-    if (!micTrack) { if (down) acquireMic(true); return; } // premier appui : demande la permission
+    if (!micTrack) { if (down) { if (room) acquireMic(true); else schedule(0); } return; } // 1er appui : demande la permission
     if (talking === down) return;
     talking = down;
-    try { if (window.__room) window.__room.send('tk', { on: down }); } catch (e) {} // icone micro au-dessus de la tete pour tout le club
-    if (down) { micTrack.unmute(); btn.style.background = '#d22c'; btn.textContent = '🎙 EN DIRECT'; }
-    else { micTrack.mute(); btn.style.background = '#111b'; btn.textContent = '🎙 Parler'; }
+    try { if (window.__room) window.__room.send('tk', { on: down }); } catch (e) {} // icone micro au-dessus de la tete
+    if (down) micTrack.unmute(); else micTrack.mute();
+    paint(down); kick();
   }
+
   // volume de proximite : 1 a R_IN, 0 a R_OUT, lineaire entre
   setInterval(function () {
-    if (room && myId() && curId && myId() !== curId && !connecting) { // reconnexion Colyseus = nouvelle identite : re-joindre la voix sinon volume 0 pour tous
-      curId = null; micTrack = null; talking = false; try { room.disconnect(); } catch (e) {} room = null; join();
-      return;
-    }
-    if (!room) return; var m = me(); if (!m) return;
+    if (!ON || stopped) return;
+    var id = myId();
+    if (room && id && curId && id !== curId && !connecting) { leaveRoom(); schedule(0); return; } // nouvelle identite Colyseus
+    if (!room || room.state !== LivekitClient.ConnectionState.Connected) return;
+    var m = me(); if (!m) return;
     var ps = window.__room && window.__room.state && window.__room.state.players; if (!ps) return;
-    for (var id in auds) {
-      var el = auds[id]; if (!el) continue;
-      var rp = room.remoteParticipants; if (rp && !rp.get(id)) { el.remove(); delete auds[id]; continue; } // purge fantome : le participant LiveKit est parti
-      var p = ps.get(id);
-      if (el.paused) el.play().catch(function () {}); // flux bloque par l'autoplay : on retente
+    var rp = room.remoteParticipants;
+    for (var pid in auds) {
+      var el = auds[pid]; if (!el) continue;
+      if (rp && !rp.get(pid)) { dropAud(pid); continue; } // purge fantome
+      var p = ps.get(pid);
+      if (el.paused) el.play().catch(function () {});
       var v = 0;
-      if (p && !p.q) { var d = Math.hypot(p.x - m.x, p.y - m.y); v = d <= R_IN ? 1 : d >= R_OUT ? 0 : 1 - (d - R_IN) / (R_OUT - R_IN); }
+      if (p && !p.q && !p.off) { var d = Math.hypot(p.x - m.x, p.y - m.y); v = d <= R_IN ? 1 : d >= R_OUT ? 0 : 1 - (d - R_IN) / (R_OUT - R_IN); }
       el.volume = Math.max(0, Math.min(1, v));
     }
   }, 400);
-  document.addEventListener('pointerdown', function () { for (var id in auds) { var el = auds[id]; if (el && el.paused) el.play().catch(function () {}); } }, true); // le moindre toucher relance les flux bloques
-  // compat avec les appels existants de game.js
+
+  function resume() { // retour d'arriere-plan / bfcache
+    if (!ON || stopped) return;
+    var CS = window.LivekitClient && LivekitClient.ConnectionState;
+    if (room && CS && room.state !== CS.Connected && room.state !== CS.Reconnecting) leaveRoom();
+    if (!room && !connecting) schedule(0); else kick();
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) resume(); });
+  addEventListener('pageshow', resume);
+  addEventListener('pagehide', function () { leaveRoom(); }); // la presence LiveKit disparait tout de suite
+  document.addEventListener('pointerdown', kick, true); // le moindre toucher relance l'audio bloque
+
   return {
     join: join,
-    stop: function () { try { if (room) room.disconnect(); } catch (e) {} room = null; if (btn) { btn.remove(); btn = null; } },
+    stop: function () { stopped = true; leaveRoom(); if (btn) { btn.remove(); btn = null; } },
     onSig: function () {}, onTalk: function () {}
   };
 })();
