@@ -19,7 +19,7 @@ var VCVOICE = (function () {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { feed('🎙️ Voix indisponible sur ce navigateur.'); return Promise.resolve(false); }
     if (!confirm('VUclub demande le micro pour « appuyer pour parler ».\n\nLe micro ne transmet que pendant que tu restes appuyé sur le bouton, et seulement aux joueurs proches de toi dans le club. Rien n\'est enregistré.\n\nAutoriser le micro ?')) { feed('🎙️ Micro refusé. Tu peux écouter les autres sans micro.'); return Promise.resolve(false); }
     asking = true;
-    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (s) {
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }).then(function (s) {
       asking = false; stream = s; track = s.getAudioTracks()[0]; track.enabled = false; voiceOn = true;
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
