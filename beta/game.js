@@ -87,6 +87,37 @@ function askQ() {
 }
 function passDoor() { me.q = false; me.qt = 0; quiz = null; bBusy = false; $('bouncer').classList.add('hidden'); me.x = SPAWN.x + (Math.random() - 0.5) * 200; me.y = SPAWN.y; me.face = -Math.PI / 2; cam.x = me.x; cam.y = me.y; sendPos(true); feed('🎉 Tu es dans le club !'); }
 
+/* ---------- ballon (v45): mini-foot synchronise — marche dedans pour shooter ---------- */
+var ball = { x: 1300, y: 760, vx: 0, vy: 0 }, ballKickBy = null, ballKickT = 0, ballSyncT = 0;
+function ballNet() { net('b', { i: myId, x: Math.round(ball.x), y: Math.round(ball.y), vx: Math.round(ball.vx), vy: Math.round(ball.vy) }); }
+function ballTick(dt) {
+  var t = now();
+  if (t - ballKickT > 250 && !me.q && !me.dj && me.sit < 0) {
+    var dx = ball.x - me.x, dy = ball.y - me.y, dd = Math.hypot(dx, dy), mv = Math.hypot(sv.x, sv.y);
+    if (dd < 26 && mv > 0.3) {
+      ballKickT = t; ballKickBy = myId;
+      var k = 300 + mv * 160; ball.vx = sv.x / mv * k; ball.vy = sv.y / mv * k;
+      ball.x = me.x + dx / (dd || 1) * 26; ball.y = me.y + dy / (dd || 1) * 26;
+      ballNet();
+    }
+  }
+  if (ball.vx || ball.vy) {
+    var nx = ball.x + ball.vx * dt, ny = ball.y + ball.vy * dt;
+    try { if (hit(nx, ball.y, 8) || tables(nx, ball.y, 8)) ball.vx = -ball.vx * 0.55; else ball.x = nx; } catch (e) { ball.x = nx; }
+    try { if (hit(ball.x, ny, 8) || tables(ball.x, ny, 8)) ball.vy = -ball.vy * 0.55; else ball.y = ny; } catch (e) { ball.y = ny; }
+    var fr = Math.pow(0.35, dt); ball.vx *= fr; ball.vy *= fr;
+    if (Math.hypot(ball.vx, ball.vy) < 10) { ball.vx = 0; ball.vy = 0; if (ballKickBy === myId) ballNet(); }
+    else if (ballKickBy === myId && t - ballSyncT > 400) { ballSyncT = t; ballNet(); }
+  }
+}
+function drawBall(g) {
+  var X = Math.round(ball.x / 4) * 4, Y = Math.round(ball.y / 4) * 4;
+  g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(X - 8, Y + 6, 20, 6);
+  g.fillStyle = '#f4f4f4'; g.fillRect(X - 6, Y - 6, 16, 16);
+  g.fillStyle = '#1a1a1a'; g.fillRect(X - 2, Y - 2, 8, 8);
+  g.fillStyle = '#1a1a1a'; g.fillRect(X - 6, Y - 6, 4, 4); g.fillRect(X + 6, Y + 6, 4, 4);
+}
+
 /* ---------- canvas ---------- */
 var staticCv = null, sprites = {}, vig = null;
 var PXN = 2, cvOx = 0, cvOy = 0;
@@ -373,7 +404,7 @@ function zoneSync() {
 function zoneReset() { Object.keys(zch).forEach(function (k) { var o = zch[k]; delete zch[k]; if (o && o.c) { try { sb.removeChannel(o.c); } catch (e) {} } }); }
 setInterval(zoneSync, 500);
 var known = {}, rejoinT = 0;
-var RATE = { dk: [2, 4], p: [40, 40], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], m: [4, 6], ask: [2, 4], np: [8, 30], vs: [30, 60], tk: [3, 8], gl: [1, 3] }, buckets = {}, netErr = 0, netDrop = 0;
+var RATE = { dk: [2, 4], p: [40, 40], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], m: [4, 6], ask: [2, 4], np: [8, 30], vs: [30, 60], tk: [3, 8], gl: [1, 3], b: [6, 12] }, buckets = {}, netErr = 0, netDrop = 0;
 function allow(ev, id) { // seau a jetons par emetteur et par evenement (anti-flood)
   var r = RATE[ev]; if (!r) return false; var k = ev + '|' + id, t = Date.now(), b = buckets[k];
   if (!b) { b = buckets[k] = { n: r[1], t: t }; if (Object.keys(buckets).length > 600) buckets = {}; }
@@ -398,7 +429,8 @@ function join() {
   on('m', function (m) { onMusic(m.payload); });
   on('adm', function (m) { onAdmin(m.payload); });
   on('dk', function (m) { onDeckB(m.payload); });
-  on('ask', function () { if (me.dj) { sendMusic(); if (DECKS) sendDeckB(); } });
+  on('ask', function () { if (me.dj) { sendMusic(); if (DECKS) sendDeckB(); } if (ballKickBy === myId || Math.hypot(ball.x - 1300, ball.y - 760) > 30) ballNet(); });
+  on('b', function (m) { var p = m && m.payload; if (!p || p.i === myId) return; var bx = +p.x, by = +p.y, bvx = +p.vx, bvy = +p.vy; if (!isFinite(bx) || !isFinite(by) || Math.abs(bx) > W + 50 || Math.abs(by) > H + 50) return; ball.x = bx; ball.y = by; ball.vx = isFinite(bvx) ? Math.max(-600, Math.min(600, bvx)) : 0; ball.vy = isFinite(bvy) ? Math.max(-600, Math.min(600, bvy)) : 0; ballKickBy = String(p.i).slice(0, 40); });
   ch.on('presence', { event: 'sync' }, function () {
     var st = ch.presenceState(), ids = Object.keys(st), d = null;
     var best = -1; ids.forEach(function (k) { (st[k] || []).forEach(function (x) { if (x.dj) { var v = +x.dj || 1; if (v >= best) { best = v; d = k; } } }); });
@@ -503,10 +535,11 @@ $('ytForm').onsubmit = function (e) {
   $('ytErr').textContent = '';
   titleFor(vid, function (title) { var it = { vid: vid, title: title }; if (!cur) djPlay(it); else { queue.push(it); sendMusic(); refreshMusicUI(); } });
 };
-var seekDrag = false;
+var seekDrag = false, seekLast = 0;
+function seekApply(force) { if (!me.dj || !cur || !ytReady) return; var t = now(); if (!force && t - seekLast < 700) return; seekLast = t; try { var dur = yt.getDuration(); if (dur > 0) { yt.seekTo(dur * (+$('seek').value) / 1000, true); sendMusic(); } } catch (e) {} }
 $('seek').addEventListener('pointerdown', function () { seekDrag = true; });
-addEventListener('pointerup', function () { seekDrag = false; });
-$('seek').oninput = function () { if (!me.dj || !cur || !ytReady) return; try { var dur = yt.getDuration(); if (dur > 0) { yt.seekTo(dur * (+$('seek').value) / 1000, true); sendMusic(); } } catch (e) {} };
+['pointerup', 'pointercancel'].forEach(function (ev) { addEventListener(ev, function () { if (seekDrag) { seekDrag = false; seekApply(true); } }); }); /* v45: pointercancel = drag traite comme scroll sur mobile -> la barre giclait */
+$('seek').oninput = function () { seekApply(false); }; /* v45: seekTo throttle pendant le drag (avant: buffering en boucle = impression de bug) */
 $('pp').onclick = function () { if (!me.dj || !cur) return; playing = !playing; try { playing ? yt.playVideo() : yt.pauseVideo(); } catch (e) {} sendMusic(); };
 $('nx').onclick = function () { if (me.dj) djNext(); };
 $('vol').oninput = function () { lastVol = -1; if (ytReady) try { yt.setVolume(+$('vol').value); } catch (e) {} };
@@ -615,7 +648,7 @@ setInterval(function () { if (me.dj && cur && playing) sendMusic(); }, 5000);
 
 
 /* ---------- moteur audio: ambiance rue/interieur + boucle house synthetique (secours quand aucun DJ ne joue), synchronisee sur l'horloge ---------- */
-var AMBIANCE_ON = true; // v44: musique de base du club (boucle house synthetisee) + reverb + etouffe selon distance; se coupe quand un DJ YouTube joue
+var AMBIANCE_ON = false; // v45: il ne veut QUE les musiques YouTube — nappe/fond sonore interne desactive (code conserve, inactif)
 var stuck = 0, AMB = null, BPM = 124, nextBeat = 0, audioOk = false, lastVol = -1;
 function ambStart() {
   var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -891,6 +924,7 @@ function draw(t, dt) {
   var list = [];
   Object.keys(remotes).forEach(function (id) { var r = remotes[id]; r.sitting = r.sit === 1; r.self = false; list.push([id, r]); });
   me.sitting = me.sit >= 0; me.self = true; me.bubble = bubble; me.emote = emoteMe; me.n = me.name; me.c = me.color; list.push([myId, me]);
+  drawBall(ctx);
   list.sort(function (a, b) { return a[1].y - b[1].y; });
   list.forEach(function (it) { var p = it[1]; if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 80 || p.y > vy1 + 60) return; drawAvatar(ctx, p, it[0], ts); });
   ctx.fillStyle = 'rgba(8,6,28,0.15)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
@@ -989,7 +1023,7 @@ function loop(t) {
     if (!blockedAt(nx, me.y)) me.x = nx; if (!blockedAt(me.x, ny)) me.y = ny;
     me.face = Math.atan2(ay, ax); if (me.dance && me.dx0 !== undefined && Math.hypot(me.x - me.dx0, me.y - me.dy0) > 48) { me.dance = 0; $('danceBtn').textContent = '💃 Danser'; feed('🛑 Danse arrêtée (tu t\'es déplacé).'); }
   }
-  bouncerTick();
+  bouncerTick(); ballTick(dt);
   // earn coins: dancing on the dance floor
   if (me.dance && !me.q && me.x > DANCE.x && me.x < DANCE.x + DANCE.w && me.y > DANCE.y && me.y < DANCE.y + DANCE.h) { danceAcc += dt; if (danceAcc >= 5) { danceAcc = 0; setCoins(me.coins + 3); addPop(2); feed('+3 ⚡ (tu danses sur la piste)'); } }
   drunkAcc += dt; if (drunkAcc >= 2) { drunkAcc = 0; if (drunk > 0) drunk--; }
@@ -1023,6 +1057,7 @@ function startGame() {
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
+window.__ball = ball;
 window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return drunk; }, glasses: glasses, pop: function () { return POP.v; }, sv: function () { svApply(); }, svsize: function () { return SV.dims; }, club: CLUB, me: me, remotes: remotes, net: net, feed: feed, myId: myId, blocked: blocked, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale(), decks: DECKS, xf: XF, curB: curB ? curB.vid : null, ytBReady: ytBReady }; } };
 /* ---------- gestionnaire central des fenetres (wm.js): calques, politiques, un seul ouvert, X, Echap (element le plus haut seulement), clic hors fenetre ---------- */
 (function () {
@@ -1054,7 +1089,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 44, busy = false;
+  var BUILD = 45, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
