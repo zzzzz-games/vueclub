@@ -7,7 +7,7 @@
 var VCVOICE = (function () {
   var ON = /[?&]voice=1/.test(location.search);
   var room = null, connecting = false, micTrack = null, talking = false, btn = null;
-  var curId = null, rejoinFeedShown = false;
+  var curId = null, rejoinFeedShown = false, micGranted = false, acquiring = false, wantTalk = false, deniedAt = 0;
   var R_IN = 330, R_OUT = 430;
   var auds = {}; // identity -> HTMLAudioElement
   function feed(t) { try { if (window.__vc && window.__vc.feed) window.__vc.feed(t); } catch (e) {} }
@@ -28,6 +28,7 @@ var VCVOICE = (function () {
     });
   }
   function mkBtn() {
+    if (btn) return;
     btn = document.createElement('button'); btn.id = 'micBtn';
     btn.textContent = '🎙 Parler'; btn.setAttribute('aria-label', 'Appuyer pour parler');
     btn.style.cssText = 'position:fixed;right:10px;bottom:150px;z-index:40;padding:12px 14px;border-radius:12px;border:2px solid #0ff3;background:#111b;color:#fff;font:bold 14px monospace;touch-action:none;user-select:none;-webkit-user-select:none;';
@@ -39,6 +40,7 @@ var VCVOICE = (function () {
   }
   function join() {
     if (!ON || room || connecting) return;
+    if (!btn) mkBtn(); // bouton visible des le depart, meme si la connexion voix echoue
     if (!window.__room || !myId()) { setTimeout(join, 1500); return; }
     connecting = true;
     loadLib().then(function (ok) {
@@ -58,16 +60,37 @@ var VCVOICE = (function () {
           return room.connect(j.url, j.token);
         })
         .then(function () {
-          // capture ouverte une fois, muettee aussitot : PTT sans relacher le micro
-          return room.localParticipant.setMicrophoneEnabled(true, { echoCancellation: false, noiseSuppression: false, autoGainControl: false })
-            .then(function (pub) { micTrack = pub && pub.track ? pub.track : null; if (micTrack) return micTrack.mute(); });
+          curId = wantId; connecting = false;
+          mkBtn(); // le bouton Parler s'affiche TOUJOURS, micro demande seulement au premier appui
+          if (!rejoinFeedShown) feed('🎙 Voix prête : maintiens « Parler » (la 1re fois, autorise le micro).'); rejoinFeedShown = true;
+          if (micGranted) acquireMic(false); // reconnexion : republier le micro sans redemander
         })
-        .then(function () { curId = wantId; connecting = false; mkBtn(); if (!rejoinFeedShown) feed('🎙 Voix prête : maintiens « Parler » pour parler aux joueurs proches.'); rejoinFeedShown = true; })
-        .catch(function (e) { connecting = false; room = null; feed('🎙 Voix indisponible (' + (e && e.message ? e.message : 'erreur') + ').'); });
+        .catch(function (e) { connecting = false; room = null; feed('🎙 Connexion voix en échec, nouvel essai…'); setTimeout(function () { if (!room) join(); }, 6000); });
     });
   }
+  function micOpts() { return { echoCancellation: false, noiseSuppression: false, autoGainControl: false }; }
+  function acquireMic(speakAfter) { // demande la permission au premier appui, pas au chargement
+    if (!room || micTrack || acquiring) return;
+    acquiring = true;
+    room.localParticipant.setMicrophoneEnabled(true, micOpts())
+      .then(function (pub) {
+        micTrack = pub && pub.track ? pub.track : null; micGranted = true; acquiring = false;
+        if (!micTrack) return;
+        if (speakAfter && wantTalk) { micTrack.unmute(); talking = true; try { if (window.__room) window.__room.send('tk', { on: true }); } catch (e) {} if (btn) { btn.style.background = '#d22c'; btn.textContent = '🎙 EN DIRECT'; } }
+        else micTrack.mute();
+      })
+      .catch(function (e) {
+        acquiring = false; talking = false;
+        if (btn) { btn.style.background = '#111b'; btn.textContent = '🎙 Parler'; }
+        var t = Date.now(); if (t - deniedAt > 4000) { deniedAt = t;
+          feed("🎙 Micro refusé. Autorise-le puis réessaie : Réglages Android → Applis → Brave → Autorisations → Microphone. Dans Brave : icône 🔒/🛡 à gauche de l'adresse → Autorisations → Micro.");
+        }
+      });
+  }
   function ptt(down) {
-    if (!micTrack || talking === down) return;
+    wantTalk = down;
+    if (!micTrack) { if (down) acquireMic(true); return; } // premier appui : demande la permission
+    if (talking === down) return;
     talking = down;
     try { if (window.__room) window.__room.send('tk', { on: down }); } catch (e) {} // icone micro au-dessus de la tete pour tout le club
     if (down) { micTrack.unmute(); btn.style.background = '#d22c'; btn.textContent = '🎙 EN DIRECT'; }
@@ -76,7 +99,7 @@ var VCVOICE = (function () {
   // volume de proximite : 1 a R_IN, 0 a R_OUT, lineaire entre
   setInterval(function () {
     if (room && myId() && curId && myId() !== curId && !connecting) { // reconnexion Colyseus = nouvelle identite : re-joindre la voix sinon volume 0 pour tous
-      curId = null; try { room.disconnect(); } catch (e) {} room = null; join();
+      curId = null; micTrack = null; talking = false; try { room.disconnect(); } catch (e) {} room = null; join();
       return;
     }
     if (!room) return; var m = me(); if (!m) return;
