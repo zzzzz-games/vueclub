@@ -13,7 +13,7 @@ const W = 2600, H = 2400, SPAWN = { x: 1300, y: 1680 }, BOUNCER = { x: 1300, y: 
 const MAX_SPEED = 340, KICK_MAX = 600;
 
 class Player extends Schema {}
-defineTypes(Player, { x: 'number', y: 'number', face: 'number', dance: 'uint8', sit: 'int8', dj: 'boolean', drink: 'string', name: 'string', color: 'string', talk: 'boolean', q: 'boolean', qt: 'number' });
+defineTypes(Player, { x: 'number', y: 'number', face: 'number', dance: 'uint8', sit: 'int8', dj: 'boolean', drink: 'string', name: 'string', color: 'string', talk: 'boolean', q: 'boolean', qt: 'number', off: 'boolean' });
 class Ball extends Schema {}
 defineTypes(Ball, { x: 'number', y: 'number', vx: 'number', vy: 'number' });
 class Music extends Schema {}
@@ -32,6 +32,9 @@ class ClubRoom extends Room {
     this.maxClients = 60;
     this.admins = new Set();
     this.lastMove = {};
+    this.kicked = new Set(); // sessions retirees par kickSession (pas de reconnexion pour elles)
+    this.uids = {};          // sessionId -> identifiant stable du navigateur
+    this.onMessage('hb', (c) => c.send('hb')); // battement de coeur: le client detecte un socket mort
     this.setSimulationInterval((dt) => this.tick(dt / 1000), 66);
 
     this.onMessage('p', (c, m) => { // position + meta (meme forme que l'ancien client)
@@ -79,6 +82,14 @@ class ClubRoom extends Room {
       b.vx = clamp(+m.vx || 0, -KICK_MAX, KICK_MAX); b.vy = clamp(+m.vy || 0, -KICK_MAX, KICK_MAX);
     });
   }
+  kickSession(sid) {
+    this.kicked.add(sid);
+    this.releaseDj(sid);
+    this.state.players.delete(sid);
+    activeSessions.delete(sid);
+    delete this.lastMove[sid]; delete this.uids[sid];
+    for (const c of this.clients) { if (c.sessionId === sid) { try { c.leave(4001); } catch (e) {} } }
+  }
   releaseDj(id) {
     const p = this.state.players.get(id); if (p) p.dj = false;
     if (this.state.music.by === id) { this.state.music.by = ''; this.state.music.playing = false; } // seul le depart du DJ coupe la musique
@@ -89,9 +100,12 @@ class ClubRoom extends Room {
     p.x = BOUNCER.x; p.y = BOUNCER.y + 60; p.face = -Math.PI / 2;
     p.name = cleanStr(options && options.n, 14) || '?'; p.color = cleanStr(options && options.c, 9) || '#fff';
     p.dance = 0; p.sit = -1; p.dj = false; p.drink = ''; p.talk = false;
-    p.q = true; p.qt = Date.now();
-    // anti-fantome: un meme pseudo ne peut etre present qu'une fois (retour apres coupure = l'ancien double disparait)
-    this.state.players.forEach((op, oid) => { if (op.name === p.name) { this.state.players.delete(oid); activeSessions.delete(oid); } });
+    p.q = true; p.qt = Date.now(); p.off = false;
+    // anti-fantome: un meme NAVIGATEUR (uid) ne peut etre present qu'une fois. Deux joueurs
+    // avec le meme pseudo ne s'ejectent plus l'un l'autre.
+    const uid = cleanStr(options && options.u, 40);
+    if (uid) { for (const sid of Object.keys(this.uids)) { if (this.uids[sid] === uid && sid !== client.sessionId) this.kickSession(sid); } }
+    this.uids[client.sessionId] = uid;
     this.state.players.set(client.sessionId, p);
     activeSessions.add(client.sessionId);
   }
@@ -113,14 +127,24 @@ class ClubRoom extends Room {
     }
   }
   async onLeave(client, consented) {
-    this.admins.delete(client.sessionId);
-    if (!consented) { // coupure reseau: 20 s pour revenir sans disparaitre
-      try { await this.allowReconnection(client, 20); return; } catch (e) {}
+    const id = client.sessionId;
+    this.admins.delete(id);
+    if (this.kicked.delete(id)) return; // deja nettoye par kickSession
+    const p = this.state.players.get(id);
+    if (!consented && p) { // coupure reseau: 45 s pour revenir (meme sessionId, meme place, pas de file)
+      p.off = true; // les clients masquent l'avatar et coupent sa voix pendant l'absence
+      try {
+        const nc = await this.allowReconnection(client, 45);
+        const q = this.state.players.get(id);
+        if (!q) { try { nc.leave(4001); } catch (e) {} return; } // vire pendant l'absence
+        q.off = false;
+        return;
+      } catch (e) { /* delai depasse */ }
     }
-    this.releaseDj(client.sessionId);
-    this.state.players.delete(client.sessionId);
-    activeSessions.delete(client.sessionId);
-    delete this.lastMove[client.sessionId];
+    this.releaseDj(id);
+    this.state.players.delete(id);
+    activeSessions.delete(id);
+    delete this.lastMove[id]; delete this.uids[id];
   }
 }
 
@@ -141,7 +165,8 @@ app.get('/lk-token', async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'token failed' }); }
 });
 const srv = http.createServer(app);
-const game = new Server({ server: srv });
+const { WebSocketTransport } = require('@colyseus/ws-transport'); // installe avec colyseus
+const game = new Server({ transport: new WebSocketTransport({ server: srv, pingInterval: 5000, pingMaxRetries: 4 }) });
 game.define('club', ClubRoom);
 const port = process.env.PORT || 2567;
 srv.listen(port, () => console.log('VUclub beta2 server on :' + port));
