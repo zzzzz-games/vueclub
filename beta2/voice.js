@@ -67,6 +67,7 @@ var VCVOICE = (function () {
   function ptt(down) {
     if (!micTrack || talking === down) return;
     talking = down;
+    try { if (window.__room) window.__room.send('tk', { on: down }); } catch (e) {} // icone micro au-dessus de la tete pour tout le club
     if (down) { micTrack.unmute(); btn.style.background = '#d22c'; btn.textContent = '🎙 EN DIRECT'; }
     else { micTrack.mute(); btn.style.background = '#111b'; btn.textContent = '🎙 Parler'; }
   }
