@@ -83,7 +83,7 @@ var VCVOICE = (function () {
     var ps = window.__room && window.__room.state && window.__room.state.players; if (!ps) return;
     for (var id in auds) {
       var el = auds[id]; if (!el) continue;
-      if (!room.participants.get(id)) { el.remove(); delete auds[id]; continue; } // purge fantome : le participant LiveKit est parti
+      var rp = room.remoteParticipants; if (rp && !rp.get(id)) { el.remove(); delete auds[id]; continue; } // purge fantome : le participant LiveKit est parti
       var p = ps.get(id);
       if (el.paused) el.play().catch(function () {}); // flux bloque par l'autoplay : on retente
       var v = 0;
