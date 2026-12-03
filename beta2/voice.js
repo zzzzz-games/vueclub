@@ -18,7 +18,7 @@ var VCVOICE = (function () {
   }
   function me() { return window.__vc ? window.__vc.me : null; }
   function myId() { return window.__room ? window.__room.sessionId : null; }
-  function myName() { var m = me(); return (window.__room && window.__room.state.players.get(myId())) ? window.__room.state.players.get(myId()).name : 'clubber'; }
+  function myName() { var r = window.__room, ps = r && r.state && r.state.players, pl = ps && ps.get(myId()); return pl && pl.name ? pl.name : 'clubber'; }
   function loadLib() {
     if (window.LivekitClient) return Promise.resolve(true);
     return new Promise(function (res) {
@@ -82,7 +82,9 @@ var VCVOICE = (function () {
     if (!room) return; var m = me(); if (!m) return;
     var ps = window.__room && window.__room.state && window.__room.state.players; if (!ps) return;
     for (var id in auds) {
-      var p = ps.get(id), el = auds[id]; if (!el) continue;
+      var el = auds[id]; if (!el) continue;
+      if (!room.participants.get(id)) { el.remove(); delete auds[id]; continue; } // purge fantome : le participant LiveKit est parti
+      var p = ps.get(id);
       if (el.paused) el.play().catch(function () {}); // flux bloque par l'autoplay : on retente
       var v = 0;
       if (p && !p.q) { var d = Math.hypot(p.x - m.x, p.y - m.y); v = d <= R_IN ? 1 : d >= R_OUT ? 0 : 1 - (d - R_IN) / (R_OUT - R_IN); }
