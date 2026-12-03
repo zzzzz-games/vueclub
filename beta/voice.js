@@ -5,6 +5,7 @@ var VCVOICE = (function () {
   var R_IN = 480, R_OUT = 620, MAXP = 5, MAXT = 60000;
   var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
   var stream = null, track = null, voiceOn = false, held = false, heldAt = 0, outs = {}, ins = {}, auds = {}, retry = {}, asking = false, st = { offers: 0, answers: 0, ice: 0, tracks: 0 };
+  var ac = null, analyser = null, wdata = null, raf = 0, level = 0;
   function $$(id) { return document.getElementById(id); }
   function dist(id) { var r = remotes[id]; return r ? Math.hypot(r.x - me.x, r.y - me.y) : 1e9; }
   function sig(to, k, d) { net('vs', { i: myId, t: to, k: k, d: d }); }
@@ -18,7 +19,8 @@ var VCVOICE = (function () {
     if (!confirm('VUclub demande le micro pour « appuyer pour parler ».\n\nLe micro ne transmet que pendant que tu restes appuyé sur le bouton, et seulement aux joueurs proches de toi dans le club. Rien n\'est enregistré.\n\nAutoriser le micro ?')) { feed('🎙️ Micro refusé. Tu peux écouter les autres sans micro.'); return Promise.resolve(false); }
     asking = true;
     return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (s) {
-      asking = false; stream = s; track = s.getAudioTracks()[0]; track.enabled = false; voiceOn = true; feed('🎙️ Micro prêt. Maintiens le bouton pour parler, relâche pour couper.'); return true;
+      asking = false; stream = s; track = s.getAudioTracks()[0]; track.enabled = false; voiceOn = true;
+      try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) { ac = new AC(); var src = ac.createMediaStreamSource(s); analyser = ac.createAnalyser(); analyser.fftSize = 256; wdata = new Uint8Array(analyser.fftSize); src.connect(analyser); } } catch (e) {} feed('🎙️ Micro prêt. Maintiens le bouton pour parler, relâche pour couper.'); return true;
     }).catch(function (e) { asking = false; feed('🎙️ Micro bloqué (' + (e && e.name ? e.name : 'erreur') + '). Autorise-le dans les réglages du site puis réessaie.'); return false; });
   }
   /* ----- cote parleur: une connexion par joueur proche ----- */
@@ -59,16 +61,33 @@ var VCVOICE = (function () {
     var pl = a.play(); if (pl && pl.catch) pl.catch(function () { var f = function () { a.play().catch(function () {}); removeEventListener('pointerdown', f, true); }; addEventListener('pointerdown', f, true); });
   }
   function onTalk(p) { var r = p && remotes[p.i]; if (r && !blocked[p.i]) { r.talk = p.on ? 1 : 0; r.talkAt = Date.now(); } }
+  /* ----- onde niveau micro ----- */
+  function wave() {
+    var c = $$('pttWave'); if (!c || !analyser) return;
+    var x = c.getContext('2d'), w = c.width, h = c.height;
+    analyser.getByteTimeDomainData(wdata);
+    var i, sum = 0;
+    for (i = 0; i < wdata.length; i++) { var d = (wdata[i] - 128) / 128; sum += d * d; }
+    level = Math.min(1, Math.sqrt(sum / wdata.length) * 4);
+    x.fillStyle = '#0a0a12'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#3a3a4a'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+    x.strokeStyle = level > 0.01 ? '#12c8b8' : '#5a5a6a'; x.lineWidth = 2; x.beginPath();
+    for (i = 0; i < wdata.length; i++) { var px = i / (wdata.length - 1) * w, py = h / 2 + (wdata[i] - 128) / 128 * (h / 2 - 1); if (i) x.lineTo(px, py); else x.moveTo(px, py); }
+    x.stroke();
+    if (held) raf = requestAnimationFrame(wave);
+  }
+  function waveOn() { var c = $$('pttWave'); if (c) c.classList.remove('hidden'); if (ac && ac.state === 'suspended') ac.resume().catch(function () {}); cancelAnimationFrame(raf); if (analyser) raf = requestAnimationFrame(wave); }
+  function waveOff() { cancelAnimationFrame(raf); raf = 0; level = 0; var c = $$('pttWave'); if (c) { c.classList.add('hidden'); var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); } }
   /* ----- bouton ----- */
   function start() {
     if (held) return;
     if (!voiceOn) { enable(); return; }
-    held = true; heldAt = Date.now(); track.enabled = true; me.talk = 1; net('tk', { i: myId, on: 1 }); ui();
+    held = true; heldAt = Date.now(); track.enabled = true; waveOn(); me.talk = 1; net('tk', { i: myId, on: 1 }); ui();
     var n = Object.keys(outs).filter(function (id) { return outs[id].pc.connectionState === 'connected'; }).length;
     if (!n && !nearIds().length) feed('🎙️ Personne à côté de toi pour l\'instant.');
   }
   function stop() {
-    if (!held) return; held = false; if (track) track.enabled = false; me.talk = 0; net('tk', { i: myId, on: 0 }); ui();
+    if (!held) return; held = false; if (track) track.enabled = false; waveOff(); me.talk = 0; net('tk', { i: myId, on: 0 }); ui();
   }
   function ui() { var b = $$('ptt'); if (!b) return; b.classList.toggle('on', held); b.textContent = held ? '🎙️ Je parle…' : '🎙️ Parler'; }
   function nearIds() { return Object.keys(remotes).filter(function (id) { return !blocked[id] && dist(id) < R_IN; }).sort(function (a, b) { return dist(a) - dist(b); }).slice(0, MAXP); }
@@ -95,5 +114,5 @@ var VCVOICE = (function () {
     addEventListener('blur', stop); document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
-  return { onSig: onSig, onTalk: onTalk, start: start, stop: stop, debug: function () { return { voiceOn: voiceOn, held: held, outs: Object.keys(outs).map(function (k) { return k + ':' + outs[k].pc.connectionState; }), ins: Object.keys(ins).map(function (k) { return k + ':' + ins[k].pc.connectionState; }), st: st, vol: Object.keys(auds).map(function (k) { return k + ':' + auds[k].volume.toFixed(2); }) }; }, stats: function () { var r = []; Object.keys(ins).forEach(function (k) { r.push(ins[k].pc.getStats().then(function (s) { var b = 0; s.forEach(function (x) { if (x.type === 'inbound-rtp') b += x.bytesReceived || 0; }); return k + ':' + b; })); }); return Promise.all(r); } };
+  return { onSig: onSig, onTalk: onTalk, start: start, stop: stop, debug: function () { return { voiceOn: voiceOn, held: held, level: +level.toFixed(3), outs: Object.keys(outs).map(function (k) { return k + ':' + outs[k].pc.connectionState; }), ins: Object.keys(ins).map(function (k) { return k + ':' + ins[k].pc.connectionState; }), st: st, vol: Object.keys(auds).map(function (k) { return k + ':' + auds[k].volume.toFixed(2); }) }; }, stats: function () { var r = []; Object.keys(ins).forEach(function (k) { r.push(ins[k].pc.getStats().then(function (s) { var b = 0; s.forEach(function (x) { if (x.type === 'inbound-rtp') b += x.bytesReceived || 0; }); return k + ':' + b; })); }); return Promise.all(r); } };
 })();
