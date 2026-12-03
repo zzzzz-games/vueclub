@@ -43,8 +43,7 @@ SOFAS.forEach(function(s){
   if (s.ang===0) WALLS.push(s.y>800 ? [s.x,s.y+s.h-14,s.w,14] : [s.x,s.y,s.w,14]);
   else WALLS.push(s.x>1000 ? [s.x+s.w-14,s.y,14,s.h] : [s.x,s.y,14,s.h]);
 });
-var COLUMNS = [[770,760,80],[1750,770,80],[400,800,90],[760,1260,100],[1700,1260,100],[2120,780,90]];
-COLUMNS.forEach(function(c){ WALLS.push([c[0],c[1],c[2],c[2]]); });
+var COLUMNS = [];
 var DANCE = {x:900,y:420,w:800,h:680};
 var STAGE = {x:1000,y:40,w:600,h:290};
 var VIP = {x:1920,y:40,w:640,h:560};
@@ -54,17 +53,17 @@ var DJFREE = {x:1300,y:270};
 var BALL = {x:1300,y:760};
 var SPAWN = {x:1300,y:1680};
 var PLANTS = [[120,430],[1000,420],[1620,1100],[860,1100],[1840,700],[1840,1100],[2520,1130],[120,1100],[800,1700],[1750,1700]];
-var TABLES = [[260,1440,60],[550,1610,50],[1130,1530,30],[1470,1530,30],[2055,235,0],[2310,350,0]];
+var TABLES = [[260,1440,0],[550,1610,0],[1130,1530,0],[1470,1530,0],[2055,235,0],[2310,350,0]];
 var INTER = [
   {id:'bar',  rect:[40,380,680,40], range:90, label:'Commander une boisson (E)'},
   {id:'dj',   rect:[1190,215,220,40], range:60, label:'Prendre / quitter les platines (E)'},
   {id:'photo',rect:[1750,1650,70,90], range:70, label:'Photomaton (E)'},
-  {id:'fog',  rect:[1620,330,40,40], range:80, label:'Machine à fumée (E)'},
   {id:'sink', rect:[2200,1440,260,30], range:50, label:'Se laver les mains (E)'},
   {id:'sink', rect:[2200,1530,260,30], range:50, label:'Se laver les mains (E)'},
   {id:'flyers', rect:[1010,1722,120,30], range:80, label:'Mur de flyers (E)'},
   {id:'dealer', rect:[1560,1722,100,30], range:80, label:'Parler au dealer fictif (E)'}
 ];
+var GLASSES = [[150, 350], [310, 350], [470, 350], [630, 350], [1240, 182], [1360, 182]];
 var DRINKS = [
   {e:'🍸',n:'Cocktail néon',p:20},{e:'🍺',n:'Bière',p:12},{e:'🥃',n:'Whisky',p:18},
   {e:'🧃',n:'Mocktail',p:10},{e:'🍾',n:'Champagne',p:50},{e:'🥤',n:'Soda',p:8}
