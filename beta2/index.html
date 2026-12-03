@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>VUclub</title>
+<meta name="theme-color" content="#040705">
+<link rel="stylesheet" href="style.css?v=46">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+</head><body>
+<canvas id="cv"></canvas><canvas id="cv2"></canvas>
+
+<div id="menu">
+  <div class="card">
+    <svg id="logo" viewBox="0 0 120 84" width="120" height="84" aria-label="VUclub"><defs><radialGradient id="lg" cx="50%" cy="100%" r="90%"><stop offset="0" stop-color="#16243a"/><stop offset="1" stop-color="#05070b"/></radialGradient><filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect x="2" y="2" width="116" height="80" rx="10" fill="url(#lg)" stroke="#333" stroke-width="2"/><g filter="url(#gl)" stroke="#4aa8ff" stroke-width="2" stroke-linecap="round"><path d="M18 52 A44 44 0 0 1 102 52" fill="none" stroke-width="1.5" opacity=".9"/><path d="M22 46 l-3 -2 M33 31 l-2 -3 M47 22 l-1 -3 M60 19 v-4 M73 22 l1 -3 M87 31 l2 -3 M98 46 l3 -2"/></g><path d="M80 24 A44 44 0 0 1 102 52" fill="none" stroke="#e23b3b" stroke-width="3" stroke-linecap="round" opacity=".9"/><line x1="60" y1="70" x2="78" y2="30" stroke="#ff3b3b" stroke-width="2.2" stroke-linecap="round"/><circle cx="60" cy="70" r="4" fill="#111" stroke="#555"/><text x="60" y="64" fill="#4aa8ff" font-family="Arial" font-size="9" font-weight="700" text-anchor="middle" opacity=".0">VU</text><text x="12" y="76" fill="#4aa8ff" font-family="Arial" font-size="8" font-weight="700" filter="url(#gl)">VU</text><text x="108" y="76" fill="#4aa8ff" font-family="Arial" font-size="7" text-anchor="end" opacity=".8">dB</text></svg>
+    <h1>VU<span>club</span></h1>
+    <p class="sub">La boîte de nuit virtuelle. Entre, danse, discute.</p>
+    <input id="nick" maxlength="14" placeholder="Ton pseudo" autocomplete="off">
+    <div id="swatches"></div>
+    <button id="enter" class="big">Entrer dans le club</button>
+    <p class="hint">PC : ZQSD / WASD · Mobile : glisse le doigt en bas de l'écran · E pour agir</p>
+    <p id="menuStatus" class="hint"></p>
+    <button id="credBtn" class="small" onclick="var c=document.getElementById('credits');c.classList.toggle('hidden')">Crédits / inspirations</button>
+    <div id="credits" class="hidden hint" style="text-align:left;margin-top:10px;max-height:34vh;overflow:auto">
+      <b>VUclub, version pixel (bêta 31)</b><br>
+      Tous les graphismes sont dessinés par le code du jeu (tuiles, meubles, personnages, lumières, police 5x7) : aucun asset de tiers n'est copié ou réutilisé. Aucun pack téléchargé, donc aucune licence à reprendre.<br><br>
+      Inspirations (ambiance uniquement, rien de copié) : GTA 1/2 et Hotline Miami (vue de dessus), Jet Set Radio Future (jaune, vert, turquoise, graffitis), textures DOS de Doom et Duke Nukem 3D (béton, rouille, grillage), mise en page événementielle de Resident Advisor.<br><br>
+      Police des titres : Press Start 2P (Google Fonts, licence SIL OFL 1.1). Temps réel : Supabase. Vidéo : lecteur YouTube.
+    </div>
+  </div>
+</div>
+
+<div id="bouncer" class="hidden"><div class="card"><div class="bface">🕶️</div><p id="bq" class="bq"></p><div id="ba"></div></div></div>
+<div id="hud" class="hidden">
+  <div id="top"><span id="count">0 dans le club</span><span id="coins">⚡ 100</span><span id="net" class="net">●</span><button id="sndBtn" class="hidden" title="Activer le son">🔊 Activer le son</button><button id="fxBtn" title="Effets">FX</button><button id="scrBtn" title="Aller à l'écran géant">📺</button></div>
+  <div id="feed"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="actBtn" class="hidden">✋ Agir</button>
+    <button id="danceBtn">💃 Danser</button>
+    <button id="emoBtn">😎 Emotes</button>
+    <button id="chatBtn">💬 Chat</button>
+    <canvas id="pttWave" class="hidden" width="180" height="22"></canvas>
+    <button id="ptt" class="hidden" title="Maintiens pour parler aux joueurs proches (touche V)">🎙️ Parler</button>
+  </div>
+  <div id="emoPanel" class="panel hidden"></div>
+  <div id="drinkPanel" class="panel hidden"></div>
+  <div id="chatPanel" class="panel hidden">
+    <div id="chatLog"></div>
+    <form id="chatForm"><input id="chatIn" maxlength="140" placeholder="Écris un message…" autocomplete="off"><button>Envoyer</button></form>
+  </div>
+  <div id="musicPanel" class="panel hidden">
+    <div class="row"><b id="djName">Aucun DJ</b><button id="djBtn" class="small">Devenir DJ</button></div>
+    <div id="ytwrap"><div id="ytp"></div></div>
+    <div id="title">Aucune musique</div>
+    <div class="row"><input id="seek" type="range" min="0" max="1000" value="0" disabled></div>
+    <div id="djCtl" class="hidden">
+      <form id="ytForm"><input id="ytIn" placeholder="Lien YouTube" autocomplete="off"><button>Ajouter</button></form>
+      <div class="row"><button id="pp">⏯</button><button id="nx">⏭</button></div>
+    </div>
+    <div class="row"><span>🔊</span><input id="vol" type="range" min="0" max="100" value="70"><button id="mute" class="small">Muet</button></div>
+    <div id="queue"></div>
+    <div id="ytErr" class="err"></div>
+  </div>
+  <div id="help" class="panel hidden">
+    <b>Commandes</b>
+    <ul><li>ZQSD / WASD / flèches : bouger</li><li>E : interagir (bar, DJ, canapés, photomaton, flyers, dealer fictif…)</li><li>Entrée : écrire dans le chat</li><li>G : danser (change de style)</li><li>H : emotes</li><li>Clique un joueur : bloquer / signaler</li><li>Mobile : pose le doigt en bas de l'écran et glisse pour te déplacer, bouton Agir à droite</li></ul>
+    <button id="helpClose" class="small">Fermer</button>
+  </div>
+  <div id="flyerPanel" class="panel hidden">
+    <b>🎟️ Mur de flyers</b>
+    <div class="fls"><div class="fl f1"><i>VU</i><span>club night</span></div><div class="fl f2"><i>NIGHT</i><span>samedi · 23h</span></div><div class="fl f3"><i>LIVE</i><span>direct sur l'écran</span></div></div>
+    <p class="note">Flyers originaux de VUclub. Pour s'inspirer de vrais flyers (droits chez leurs auteurs, rien n'est copié ici) :</p>
+    <a href="https://archive.org/search?query=rave+flyers" target="_blank" rel="noopener noreferrer">Archive.org : flyers rave</a>
+    <a href="https://www.classictrax.co.uk/classic-rave-flyers" target="_blank" rel="noopener noreferrer">Classic Trax : flyers</a>
+    <a href="https://fr.ra.co/clubs/248763" target="_blank" rel="noopener noreferrer">Resident Advisor : club</a>
+  </div>
+  <div id="dealPanel" class="panel hidden"></div>
+  <div id="pmenu" class="panel hidden"></div>
+</div>
+<script src="lib/colyseus.js?v=46"></script>
+<script src="auth.js?v=46"></script>
+<script src="world.js?v=46"></script>
+<script src="wm.js?v=46"></script>
+<script src="pix.js?v=46"></script>
+<script src="game.js?v=46"></script>
+<script src="voice.js?v=46"></script>
+</body></html>
