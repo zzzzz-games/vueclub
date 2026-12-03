@@ -15,6 +15,8 @@ var VCVOICE = (function () {
   var retryT = 0, tries = 0, gen = 0, stopped = false;
   var R_IN = 330, R_OUT = 430;
   var auds = {}; // identity -> HTMLAudioElement
+  var muted = {};  // identity -> true si la piste est muette (PTT relache)
+  var duckUntil = 0; // musique baissee tant que quelqu'un parle pres de moi
   function feed(t) { try { if (window.__vc && window.__vc.feed) window.__vc.feed(t); } catch (e) {} }
   function servHttp() { // meme logique que game.js (SERV_URL est local a game.js)
     var q = new URLSearchParams(location.search).get('serv');
@@ -83,6 +85,7 @@ var VCVOICE = (function () {
     var E = LivekitClient.RoomEvent;
     r.on(E.TrackSubscribed, function (track, pub, part) {
       if (track.kind !== 'audio') return;
+      muted[part.identity] = pub.isMuted;
       dropAud(part.identity); // jamais deux elements pour la meme personne
       var el = track.attach(); el.volume = 0; // silence tant que la boucle n'a pas calcule la distance
       el.setAttribute('data-lk', part.identity); auds[part.identity] = el; document.body.appendChild(el);
@@ -92,7 +95,9 @@ var VCVOICE = (function () {
       if (track.kind !== 'audio') return;
       track.detach().forEach(function (el) { el.remove(); if (auds[part.identity] === el) delete auds[part.identity]; });
     });
-    r.on(E.ParticipantDisconnected, function (p) { dropAud(p.identity); });
+    r.on(E.ParticipantDisconnected, function (p) { dropAud(p.identity); delete muted[p.identity]; });
+    r.on(E.TrackMuted, function (pub, part) { muted[part.identity] = true; });
+    r.on(E.TrackUnmuted, function (pub, part) { muted[part.identity] = false; });
     r.on(E.Disconnected, function () { if (r !== room) return; leaveRoom(); schedule(backoff()); });
     r.on(E.Reconnected, function () { kick(); });
     r.on(E.AudioPlaybackStatusChanged, function () {
@@ -159,7 +164,10 @@ var VCVOICE = (function () {
       var v = 0;
       if (p && !p.q && !p.off) { var d = Math.hypot(p.x - m.x, p.y - m.y); v = d <= R_IN ? 1 : d >= R_OUT ? 0 : 1 - (d - R_IN) / (R_OUT - R_IN); }
       el.volume = Math.max(0, Math.min(1, v));
+      if (v > 0.05 && !muted[pid]) duckUntil = Date.now() + 1800; // quelqu'un parle pres de moi
     }
+    if (talking) duckUntil = Date.now() + 1800; // moi aussi je parle
+    window.__vcDuck = Date.now() < duckUntil; // game.js baisse la musique pendant ce temps
   }, 400);
 
   function resume() { // retour d'arriere-plan / bfcache
