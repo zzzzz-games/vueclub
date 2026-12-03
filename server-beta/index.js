@@ -44,7 +44,7 @@ class ClubRoom extends Room {
       p.face = clamp(+m.f || 0, -4, 4);
       if (m.n !== undefined) { // paquet complet
         p.name = cleanStr(m.n, 14); p.color = cleanStr(m.c, 9);
-        p.dance = clamp(m.d | 0, 0, 12); p.sit = m.s ? 1 : -1; p.drink = cleanStr(m.r, 4); p.talk = false;
+        p.dance = clamp(m.d | 0, 0, 12); p.sit = m.s ? 1 : -1; p.drink = cleanStr(m.r, 4); // talk NON touche ici: il n'appartient qu'aux messages 'tk' (sinon le paquet complet des 3 s l'effacait)
       }
     });
     this.onMessage('tk', (c, m) => { const p = this.state.players.get(c.sessionId); if (p) p.talk = !!(m && m.on); this.broadcast('tk', { i: c.sessionId, on: p ? p.talk : false }, { except: c }); });
