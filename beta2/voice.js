@@ -7,6 +7,7 @@
 var VCVOICE = (function () {
   var ON = /[?&]voice=1/.test(location.search);
   var room = null, connecting = false, micTrack = null, talking = false, btn = null;
+  var curId = null, rejoinFeedShown = false;
   var R_IN = 330, R_OUT = 430;
   var auds = {}; // identity -> HTMLAudioElement
   function feed(t) { try { if (window.__vc && window.__vc.feed) window.__vc.feed(t); } catch (e) {} }
@@ -42,14 +43,15 @@ var VCVOICE = (function () {
     connecting = true;
     loadLib().then(function (ok) {
       if (!ok) { feed('🎙 Voix indisponible (lib).'); connecting = false; return; }
-      return fetch(servHttp() + '/lk-token?id=' + encodeURIComponent(myId()) + '&name=' + encodeURIComponent(myName()))
+      var wantId = myId();
+      return fetch(servHttp() + '/lk-token?id=' + encodeURIComponent(wantId) + '&name=' + encodeURIComponent(myName()))
         .then(function (r) { if (!r.ok) throw new Error('token ' + r.status); return r.json(); })
         .then(function (j) {
           room = new LivekitClient.Room({ adaptiveStream: false, dynacast: false });
           room.on('trackSubscribed', function (track, pub, part) {
             if (track.kind !== 'audio') return;
             var el = track.attach(); el.setAttribute('data-lk', part.identity); auds[part.identity] = el; document.body.appendChild(el);
-            el.play().catch(function () { /* rejoue au prochain geste */ var r = function () { el.play().catch(function () {}); btn && btn.removeEventListener('pointerdown', r); }; btn && btn.addEventListener('pointerdown', r); });
+            el.play().catch(function () {}); // si bloque (autoplay), la boucle + le moindre geste relancent
           });
           room.on('trackUnsubscribed', function (track, pub, part) { if (track.kind === 'audio') { track.detach().forEach(function (el) { el.remove(); }); delete auds[part.identity]; } });
           room.on('participantDisconnected', function (p) { var el = auds[p.identity]; if (el) { el.remove(); delete auds[p.identity]; } });
@@ -60,7 +62,7 @@ var VCVOICE = (function () {
           return room.localParticipant.setMicrophoneEnabled(true, { echoCancellation: false, noiseSuppression: false, autoGainControl: false })
             .then(function (pub) { micTrack = pub && pub.track ? pub.track : null; if (micTrack) return micTrack.mute(); });
         })
-        .then(function () { connecting = false; mkBtn(); feed('🎙 Voix prête : maintiens « Parler » pour parler aux joueurs proches.'); })
+        .then(function () { curId = wantId; connecting = false; mkBtn(); if (!rejoinFeedShown) feed('🎙 Voix prête : maintiens « Parler » pour parler aux joueurs proches.'); rejoinFeedShown = true; })
         .catch(function (e) { connecting = false; room = null; feed('🎙 Voix indisponible (' + (e && e.message ? e.message : 'erreur') + ').'); });
     });
   }
@@ -73,15 +75,21 @@ var VCVOICE = (function () {
   }
   // volume de proximite : 1 a R_IN, 0 a R_OUT, lineaire entre
   setInterval(function () {
+    if (room && myId() && curId && myId() !== curId && !connecting) { // reconnexion Colyseus = nouvelle identite : re-joindre la voix sinon volume 0 pour tous
+      curId = null; try { room.disconnect(); } catch (e) {} room = null; join();
+      return;
+    }
     if (!room) return; var m = me(); if (!m) return;
-    var ps = window.__room.state.players;
+    var ps = window.__room && window.__room.state && window.__room.state.players; if (!ps) return;
     for (var id in auds) {
       var p = ps.get(id), el = auds[id]; if (!el) continue;
+      if (el.paused) el.play().catch(function () {}); // flux bloque par l'autoplay : on retente
       var v = 0;
       if (p && !p.q) { var d = Math.hypot(p.x - m.x, p.y - m.y); v = d <= R_IN ? 1 : d >= R_OUT ? 0 : 1 - (d - R_IN) / (R_OUT - R_IN); }
       el.volume = Math.max(0, Math.min(1, v));
     }
   }, 400);
+  document.addEventListener('pointerdown', function () { for (var id in auds) { var el = auds[id]; if (el && el.paused) el.play().catch(function () {}); } }, true); // le moindre toucher relance les flux bloques
   // compat avec les appels existants de game.js
   return {
     join: join,
