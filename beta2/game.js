@@ -410,13 +410,14 @@ function stateSync(st) {
     known[id] = { seen: t };
     r.last = t; r.tf = p.face; r.n = String(p.name || '?'); r.c = String(p.color || '#fff');
     r.dance = p.dance | 0; r.sit = p.sit | 0; r.dj = !!p.dj; r.drink = String(p.drink || ''); r.q = p.q ? (p.qt || 1) : 0;
-    if (p.talk) { r.talk = 1; r.talkAt = Date.now(); }
+    r.talk = p.talk ? 1 : 0; if (p.talk) r.talkAt = Date.now();
     r.buf.push([t, p.x, p.y]); if (r.buf.length > 14) r.buf.shift();
   });
   Object.keys(remotes).forEach(function (id) { if (!seen[id]) { var nm = remotes[id].n; delete remotes[id]; logChat('', '\u2190 ' + String(nm || '?').slice(0, 14) + ' est parti', true); } });
   $('count').textContent = st.players.size + ' en ligne';
   var mp = st.players.get(mySession);
   if (mp) {
+    me.talk = !!mp.talk;
     if (me.q && !mp.q) { me.q = false; me.qt = 0; quiz = null; bBusy = false; $('bouncer').classList.add('hidden'); me.x = mp.x; me.y = mp.y; me.face = -Math.PI / 2; cam.x = me.x; cam.y = me.y; feed('\ud83c\udf89 Tu es dans le club !'); }
     else me.q = mp.q;
     if (mp.dj !== me.dj && (mp.dj || t - djOptT > 2000)) me.dj = mp.dj; // ne pas casser la prise de platines optimiste
@@ -1056,6 +1057,11 @@ function startGame() {
   join(); logChat('', 'Bienvenue dans VUclub, ' + me.name + '. Clique un joueur pour le bloquer ou le signaler.', true);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !online) join(); });
   addEventListener('pagehide', function () { try { if (room) room.leave(); } catch (e) {} }); // fermeture d'onglet: depart propre immediatement
+  var hideT = 0, leftBg = false;
+  document.addEventListener('visibilitychange', function () { // appli mise au fond: quitter apres 8 s pour ne pas laisser un fantome; rechargement propre au retour
+    if (document.hidden) { hideT = setTimeout(function () { if (room) { leftBg = true; try { room.leave(); } catch (e) {} } }, 8000); }
+    else { clearTimeout(hideT); if (leftBg) location.reload(); }
+  });
   addEventListener('online', function () { if (!rejoinT) join(); });
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
@@ -1092,7 +1098,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 46, busy = false;
+  var BUILD = 50, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
@@ -1101,7 +1107,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
     if (busy) return;
     try {
       fetch('index.html?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
-        var m = /game\.js\?v=(\d+)/.exec(t); if (m && +m[1] > BUILD) { busy = true; toast(); setTimeout(function () { location.replace(location.pathname + '?r=' + m[1] + location.hash); }, 1500); }
+        var m = /game\.js\?v=(\d+)/.exec(t); if (m && +m[1] > BUILD) { busy = true; toast(); setTimeout(function () { var sp = new URLSearchParams(location.search); sp.set('r', m[1]); location.replace(location.pathname + '?' + sp.toString() + location.hash); }, 1500); } // conserve les parametres (?voice=1...) pendant la mise a jour
       }).catch(function () {});
     } catch (e) {}
   }
