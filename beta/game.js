@@ -715,10 +715,11 @@ function drawLabel(g, p, t) {
   if (p.talk) { g.font = '15px Arial'; g.textAlign = 'center'; g.fillText('🎙️', p.x + (g.measureText(nm).width / 2) + 14, p.y - 22); }
   var yy = p.y - 40;
   if (p.bubble && p.bubble.until > t) {
-    var txt = p.bubble.t.length > 44 ? p.bubble.t.slice(0, 44) + '…' : p.bubble.t; g.font = '12px Arial'; var w = Math.min(190, g.measureText(txt).width + 14);
-    g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); if (g.roundRect) g.roundRect(p.x - w / 2, yy - 20, w, 20, 6); else g.rect(p.x - w / 2, yy - 20, w, 20); g.fill();
-    g.beginPath(); g.moveTo(p.x - 4, yy); g.lineTo(p.x + 4, yy); g.lineTo(p.x, yy + 6); g.fill();
-    g.fillStyle = '#111'; g.fillText(txt, p.x, yy - 6, w - 8); yy -= 26;
+    var txt = p.bubble.t.length > 44 ? p.bubble.t.slice(0, 44) + '…' : p.bubble.t; g.font = 'bold 16px Arial,sans-serif'; var w = Math.min(260, g.measureText(txt).width + 22);
+    g.fillStyle = 'rgba(255,255,255,0.97)'; g.beginPath(); if (g.roundRect) g.roundRect(p.x - w / 2, yy - 30, w, 30, 9); else g.rect(p.x - w / 2, yy - 30, w, 30); g.fill();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); if (g.roundRect) g.roundRect(p.x - w / 2, yy - 30, w, 30, 9); else g.rect(p.x - w / 2, yy - 30, w, 30); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.97)'; g.beginPath(); g.moveTo(p.x - 6, yy - 1); g.lineTo(p.x + 6, yy - 1); g.lineTo(p.x, yy + 8); g.fill();
+    g.fillStyle = '#000'; g.textBaseline = 'middle'; g.fillText(txt, p.x, yy - 14, w - 14); g.textBaseline = 'alphabetic'; yy -= 36;
   }
   if (p.emote && p.emote.until > t) { var k = (p.emote.until - t) / 3500; g.font = '26px Arial'; g.globalAlpha = Math.min(1, k * 2); g.fillText(p.emote.e, p.x, yy - 6 - (1 - k) * 16); g.globalAlpha = 1; }
 }
@@ -1000,7 +1001,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 39, busy = false;
+  var BUILD = 40, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
