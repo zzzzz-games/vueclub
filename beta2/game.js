@@ -1057,11 +1057,6 @@ function startGame() {
   join(); logChat('', 'Bienvenue dans VUclub, ' + me.name + '. Clique un joueur pour le bloquer ou le signaler.', true);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !online) join(); });
   addEventListener('pagehide', function () { try { if (room) room.leave(); } catch (e) {} }); // fermeture d'onglet: depart propre immediatement
-  var hideT = 0, leftBg = false;
-  document.addEventListener('visibilitychange', function () { // appli mise au fond: quitter apres 8 s pour ne pas laisser un fantome; rechargement propre au retour
-    if (document.hidden) { hideT = setTimeout(function () { if (room) { leftBg = true; try { room.leave(); } catch (e) {} } }, 8000); }
-    else { clearTimeout(hideT); if (leftBg) location.reload(); }
-  });
   addEventListener('online', function () { if (!rejoinT) join(); });
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
@@ -1098,7 +1093,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 50, busy = false;
+  var BUILD = 52, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
