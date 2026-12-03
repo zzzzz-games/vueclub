@@ -51,8 +51,7 @@ var VCVOICE = (function () {
           setFx(FX_R);
         }
       } catch (e) {}
-      wireStream(s);
-      releaseMic(); /* v44: le micro n'est capture que pendant l'appui — sinon Android reste en « mode appel » et degrade tout le son du telephone */
+      wireStream(s); if (track) track.enabled = false;
       feed('🎙️ Micro prêt. Maintiens le bouton pour parler, relâche pour couper.'); return true;
     }).catch(function (e) { clearTimeout(wd); asking = false; feed('🎙️ Micro bloqué (' + (e && e.name ? e.name : 'erreur') + '). Autorise-le dans les réglages du site puis réessaie.'); return false; });
   }
@@ -144,7 +143,7 @@ var VCVOICE = (function () {
     if (held) return;
     if (!voiceOn) { enable(); return; }
     held = true; heldAt = Date.now(); ui();
-    if (track) { track.enabled = true; if (outTrack) outTrack.enabled = true; waveOn(); me.talk = 1; net('tk', { i: myId, on: 1 }); }
+    if (track && track.readyState === 'live') { track.enabled = true; if (outTrack) outTrack.enabled = true; waveOn(); me.talk = 1; net('tk', { i: myId, on: 1 }); }
     else navigator.mediaDevices.getUserMedia({ audio: MIC_C }).then(function (s) {
       if (!held) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} return; }
       wireStream(s); if (outTrack) outTrack.enabled = true; waveOn(); me.talk = 1; net('tk', { i: myId, on: 1 });
@@ -153,7 +152,11 @@ var VCVOICE = (function () {
     if (!n && !nearIds().length) feed('🎙️ Personne à côté de toi pour l\'instant.');
   }
   function stop() {
-    if (!held) return; held = false; releaseMic(); waveOff(); me.talk = 0; net('tk', { i: myId, on: 0 }); ui();
+    if (!held) return; held = false;
+    /* v44b: NE PAS liberer la capture a chaque relachement — Android joue un son « fin d'appel » et rebascule l'audio.
+       On garde le flux ouvert, piste muette. Si le mode appel persiste quand meme, c'est l'OS/Chrome qui le impose tant que la capture existe. */
+    if (track) track.enabled = false; if (outTrack) outTrack.enabled = false;
+    waveOff(); me.talk = 0; net('tk', { i: myId, on: 0 }); ui();
   }
   function ui() { var b = $$('ptt'); if (!b) return; b.classList.toggle('on', held); b.textContent = held ? '🎙️ Je parle…' : '🎙️ Parler'; }
   function nearIds() { return Object.keys(remotes).filter(function (id) { return !blocked[id] && dist(id) < R_IN; }).sort(function (a, b) { return dist(a) - dist(b); }).slice(0, MAXP); }
