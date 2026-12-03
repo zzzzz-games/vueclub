@@ -381,7 +381,11 @@ function onReport(p) {
 /* ---------- network (light packets, interpolated) ---------- */
 /* ---------- reseau beta2: serveur Colyseus autoritaire (etat partage, fin des fantomes) ---------- */
 var SERV_URL = qs.get('serv') || (location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'ws://' + location.hostname + ':2567' : 'wss://vuclub-beta.onrender.com');
-var room = null, mySession = '', online = false, djId = null, lastSent = 0, lastFull = 0, lastSig = '', joinTries = 0, known = {}, rejoinT = 0, djOptT = 0, lastMu = null;
+var UID = (function () {
+  try { var u = localStorage.getItem('vc_uid'); if (!u) { u = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('vc_uid', u); } return u; }
+  catch (e) { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+})();
+var room = null, mySession = '', online = false, djId = null, lastSent = 0, lastFull = 0, lastSig = '', joinTries = 0, known = {}, rejoinT = 0, djOptT = 0, lastMu = null, lastRx = Date.now(), reconnecting = false, rtoken = '';
 function setNet(ok) { online = ok; var n = $('net'); n.className = 'net ' + (ok ? 'ok' : 'bad'); n.title = ok ? 'Connecte' : 'Reconnexion...'; }
 var M = { rx: 0, tx: 0, frames: 0, slow: 0, rejoin: 0, last: { rx: 0, tx: 0, frames: 0, t: 0 }, fps: 0, rxs: 0, txs: 0, worst: 0 };
 function net(ev, p) { M.tx++; if (room && online) { try { room.send(ev, p); } catch (e) {} } }
@@ -395,12 +399,12 @@ function allow(ev, id) { // seau a jetons par emetteur et par evenement (anti-fl
 function track() {}
 function djStale() { return false; } // beta2: le serveur libere les platines a la deconnexion, pas de DJ fantome
 var djSeenAt = 0, lastStale = false;
-var ghostT = setInterval(function () { var t = now(); Object.keys(remotes).forEach(function (id) { if (t - (remotes[id].last || 0) > 12000) delete remotes[id]; }); }, 2000); // filet de securite, le serveur gere les departs
 var djSince = 0;
 function stateSync(st) {
   var t = now(), seen = {};
   st.players.forEach(function (p, id) {
     if (id === mySession) return;
+    if (p.off) { seen[id] = 1; delete remotes[id]; return; } // absent (reconnexion en cours): masque sans "est parti"
     seen[id] = 1;
     var r = remotes[id];
     if (!r) {
@@ -440,35 +444,50 @@ function stateSync(st) {
     else if (!me.dj && cur && !autoOn) djStop('');
   }
 }
+function wire(r, fresh) {
+  room = r; mySession = r.sessionId; window.__room = r; rtoken = r.reconnectionToken || '';
+  lastRx = Date.now(); joinTries = 0; setNet(true);
+  if (fresh) setTimeout(function () { net('ask', {}); }, 800);
+  r.onMessage('hb', function () { lastRx = Date.now(); });
+  r.onMessage('chat', function (p) { M.rx++; try { if (!p || !allow('chat', p.i) || blocked[p.i]) return; var t2 = filt(String(p.t || '').slice(0, 140)); var rr = remotes[p.i]; if (rr) rr.bubble = { t: t2, until: now() + 6000 }; logChat(String(p.n || '?').slice(0, 14), t2); } catch (e) { netErr++; } });
+  r.onMessage('em', function (p) { M.rx++; var rr = p && remotes[p.i]; if (rr && allow('em', p.i) && EMOTES.concat(['\ud83d\udcf8', '\ud83d\udca6']).indexOf(p.e) >= 0) rr.emote = { e: p.e, until: now() + 3500 }; });
+  r.onMessage('drink', function () { M.rx++; bartender.shake = 1.4; });
+  r.onMessage('fog', function () { M.rx++; fogBurst = 1; });
+  r.onMessage('gl', function (p) { M.rx++; var g2 = p && glasses[p.g | 0]; if (g2) g2.taken = Date.now(); });
+  r.onMessage('rep', function (p) { M.rx++; onReport(p); });
+  r.onMessage('vs', function (p) { M.rx++; try { VCVOICE.onSig(p); } catch (e) {} });
+  r.onMessage('tk', function (p) { M.rx++; try { VCVOICE.onTalk(p); } catch (e) {} });
+  r.onMessage('adm', function (p) { M.rx++; onAdmin(p); });
+  r.onMessage('dk', function (p) { M.rx++; onDeckB(p); });
+  r.onMessage('djbusy', function () { me.dj = false; djOptT = 0; feed('\ud83c\udfa7 Un DJ est deja aux platines.'); refreshMusicUI(); });
+  r.onStateChange(function (st) { lastRx = Date.now(); stateSync(st); });
+  r.onLeave(function (code) {
+    if (room && room !== r) return; // vieux socket: la reconnexion a deja pris le relais
+    room = null; setNet(false);
+    if (!started) return;
+    if (code === 4001) { started = false; feed('\u203a Tu t\u2019es connecte depuis un autre onglet ou appareil.'); return; }
+    tryReconnect();
+  });
+}
+function tryReconnect() { // meme session, meme place, pas de file: le serveur garde la place 45 s
+  if (reconnecting || !started) return;
+  reconnecting = true;
+  var token = rtoken, t0 = Date.now(), cli = new Colyseus.Client(SERV_URL);
+  (function step() {
+    if (!started) { reconnecting = false; return; }
+    if (!token || Date.now() - t0 > 40000) { reconnecting = false; M.rejoin++; join(); return; } // dernier recours: nouvelle session
+    cli.reconnect(token).then(function (r) { reconnecting = false; M.rejoin++; wire(r, false); })
+      .catch(function () { setTimeout(step, 1500); });
+  })();
+}
 function join() {
   if (typeof Colyseus === 'undefined') { setNet(false); setTimeout(join, 2000); return; }
-  if (room && online) return;
+  if ((room && online) || reconnecting) return;
   if (room) { try { room.leave(); } catch (e) {} room = null; }
   var cli = new Colyseus.Client(SERV_URL);
-  cli.joinOrCreate('club', { n: me.name, c: me.color }).then(function (r) {
-    room = r; mySession = r.sessionId; window.__room = r;
-    joinTries = 0; setNet(true); setTimeout(function () { net('ask', {}); }, 800);
-    r.onMessage('chat', function (p) { M.rx++; try { if (!p || !allow('chat', p.i) || blocked[p.i]) return; var t2 = filt(String(p.t || '').slice(0, 140)); var rr = remotes[p.i]; if (rr) rr.bubble = { t: t2, until: now() + 6000 }; logChat(String(p.n || '?').slice(0, 14), t2); } catch (e) { netErr++; } });
-    r.onMessage('em', function (p) { M.rx++; var rr = p && remotes[p.i]; if (rr && allow('em', p.i) && EMOTES.concat(['\ud83d\udcf8', '\ud83d\udca6']).indexOf(p.e) >= 0) rr.emote = { e: p.e, until: now() + 3500 }; });
-    r.onMessage('drink', function () { M.rx++; bartender.shake = 1.4; });
-    r.onMessage('fog', function () { M.rx++; fogBurst = 1; });
-    r.onMessage('gl', function (p) { M.rx++; var g2 = p && glasses[p.g | 0]; if (g2) g2.taken = Date.now(); });
-    r.onMessage('rep', function (p) { M.rx++; onReport(p); });
-    r.onMessage('vs', function (p) { M.rx++; try { VCVOICE.onSig(p); } catch (e) {} });
-    r.onMessage('tk', function (p) { M.rx++; try { VCVOICE.onTalk(p); } catch (e) {} });
-    r.onMessage('adm', function (p) { M.rx++; onAdmin(p); });
-    r.onMessage('dk', function (p) { M.rx++; onDeckB(p); });
-    r.onMessage('djbusy', function () { me.dj = false; djOptT = 0; feed('\ud83c\udfa7 Un DJ est deja aux platines.'); refreshMusicUI(); });
-    r.onStateChange(stateSync);
-    r.onLeave(function () {
-      room = null; setNet(false); if (!started) return;
-      joinTries++; M.rejoin++;
-      var dl = Math.min(15000, 1500 * Math.pow(1.6, joinTries - 1));
-      rejoinT = setTimeout(function () { rejoinT = 0; join(); }, dl * (0.7 + Math.random() * 0.6));
-    });
-  }).catch(function () {
+  cli.joinOrCreate('club', { n: me.name, c: me.color, u: UID }).then(function (r) { wire(r, true); }).catch(function () {
     setNet(false); joinTries++; M.rejoin++;
-    if (!rejoinT) rejoinT = setTimeout(function () { rejoinT = 0; if (started) join(); }, 2500);
+    if (!rejoinT) rejoinT = setTimeout(function () { rejoinT = 0; if (started) join(); }, Math.min(15000, 2500 * joinTries));
   });
 }
 function onPos(p, zk) {
@@ -1055,9 +1074,18 @@ function startGame() {
   buildStatic(); resize(); started = true; $('hud').classList.remove('hidden'); $('fxBtn').style.opacity = fx ? 1 : 0.5; setCoins(me.coins);
   me.x = BOUNCER.x; me.y = BOUNCER.y + 60; cam.x = me.x; cam.y = me.y - 120;
   join(); logChat('', 'Bienvenue dans VUclub, ' + me.name + '. Clique un joueur pour le bloquer ou le signaler.', true);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !online) join(); });
-  addEventListener('pagehide', function () { try { if (room) room.leave(); } catch (e) {} }); // fermeture d'onglet: depart propre immediatement
-  addEventListener('online', function () { if (!rejoinT) join(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    lastRx = Date.now(); // delai de grace apres un retour d'arriere-plan
+    if (!online) { if (rtoken && !room) tryReconnect(); else join(); } else net('hb', {});
+  });
+  addEventListener('pagehide', function (e) { try { if (room) room.leave(!e.persisted); } catch (x) {} }); // bfcache: depart NON consenti, on pourra revenir
+  addEventListener('online', function () { if (!rejoinT && !reconnecting) { if (rtoken && !room) tryReconnect(); else join(); } });
+  setInterval(function () { // socket mort sans onLeave (Android: veille, changement de reseau)
+    if (!started || !room || !online || document.hidden) return;
+    net('hb', {});
+    if (Date.now() - lastRx > 9000) { var r = room; room = null; setNet(false); try { r.leave(false); } catch (x) {} tryReconnect(); }
+  }, 3000);
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
@@ -1093,7 +1121,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 55, busy = false;
+  var BUILD = 56, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
