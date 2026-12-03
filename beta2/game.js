@@ -522,7 +522,7 @@ function makePlayer(vid, startS) {
   try { if (yt && yt.destroy) yt.destroy(); } catch (e) {}
   ytReady = false; $('ytwrap').innerHTML = '<div id="ytp"></div>';
   var cfg = { width: 256, height: 200, playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin, start: startS || 0 },
-    events: { onReady: function () { ytReady = true; try { yt.setVolume(+$('vol').value); } catch (e) {} if (muted) { try { yt.mute(); } catch (e) {} } if (pendingState) { onMusic(pendingState); pendingState = null; } if (cur && cur.vid === DEF_VID && playing) { try { yt.playVideo(); } catch (e) {} } defApply(); },
+    events: { onReady: function () { ytReady = true; try { yt.setPlaybackQuality('small'); } catch (e) {} try { yt.setVolume(+$('vol').value); } catch (e) {} if (muted) { try { yt.mute(); } catch (e) {} } if (pendingState) { onMusic(pendingState); pendingState = null; } if (cur && cur.vid === DEF_VID && playing) { try { yt.playVideo(); } catch (e) {} } defApply(); },
       onStateChange: function (e) { if (e.data === 0 && autoOn && CLUB.auto.on && !djId && !me.dj) { setTimeout(function () { if (autoOn && CLUB.auto.on && !djId && Date.now() - CLUB.auto.t0 > 5000) { CLUB.auto.t0 = Date.now(); try { yt.seekTo(0, true); yt.playVideo(); } catch (x) {} } }, 3000); } if (e.data === 0 && me.dj) djNext(); if (e.data === 0 && !me.dj && !djId && !CLUB.auto.on && cur && cur.vid === DEF_VID) { try { yt.seekTo(DEF_T0, true); yt.playVideo(); } catch (x) {} } if (e.data === 1 && cur && !cur.title) { try { cur.title = yt.getVideoData().title; refreshMusicUI(); if (me.dj) sendMusic(); } catch (x) {} } },
       onError: function () { ytError(); } } };
   if (vid) cfg.videoId = vid;
@@ -612,7 +612,7 @@ if (DECKS) {
   var after = $('queue'); after.parentNode.insertBefore(box, after);
   var tmr = setInterval(function () {
     if (!(window.YT && YT.Player && ytReady)) return; clearInterval(tmr);
-    ytB = new YT.Player('ytp2', { width: 256, height: 144, playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin }, events: { onReady: function () { ytBReady = true; if (pendingB) { onDeckB(pendingB); pendingB = null; } }, onError: function () { feed('⚠️ Deck B: vidéo indisponible.'); } } });
+    ytB = new YT.Player('ytp2', { width: 256, height: 144, playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin }, events: { onReady: function () { ytBReady = true; try { ytB.setPlaybackQuality('small'); } catch (e) {} if (pendingB) { onDeckB(pendingB); pendingB = null; } }, onError: function () { feed('⚠️ Deck B: vidéo indisponible.'); } } });
   }, 500);
   $('ytFormB').onsubmit = function (e) { e.preventDefault(); if (!me.dj || !ytBReady) return; var v = parseYT($('ytInB').value); if (!v) { feed('Lien YouTube invalide.'); return; } $('ytInB').value = ''; curB = { vid: v, title: '' }; playingB = true; titleFor(v, function (t) { if (curB && curB.vid === v) { curB.title = t; $('titleB').textContent = t ? '🎵 B: ' + t : ''; sendDeckB(); } }); try { ytB.loadVideoById(v); } catch (x) {} sendDeckB(); };
   $('ppB').onclick = function () { if (!me.dj || !ytBReady || !curB) return; try { if (playingB) { ytB.pauseVideo(); playingB = false; } else { ytB.playVideo(); playingB = true; } } catch (x) {} sendDeckB(); };
@@ -1137,7 +1137,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 57, busy = false;
+  var BUILD = 58, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
