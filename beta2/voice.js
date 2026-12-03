@@ -10,7 +10,11 @@ var VCVOICE = (function () {
   var R_IN = 330, R_OUT = 430;
   var auds = {}; // identity -> HTMLAudioElement
   function feed(t) { try { if (window.__vc && window.__vc.feed) window.__vc.feed(t); } catch (e) {} }
-  function servHttp() { var u = (window.SERV_URL || '').replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'); return u.replace(/\/$/, ''); }
+  function servHttp() { // meme logique que game.js (SERV_URL est local a game.js)
+    var q = new URLSearchParams(location.search).get('serv');
+    var u = q || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'ws://' + location.hostname + ':2567' : 'wss://vuclub-beta.onrender.com');
+    return u.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/$/, '');
+  }
   function me() { return window.__vc ? window.__vc.me : null; }
   function myId() { return window.__room ? window.__room.sessionId : null; }
   function myName() { var m = me(); return (window.__room && window.__room.state.players.get(myId())) ? window.__room.state.players.get(myId()).name : 'clubber'; }
