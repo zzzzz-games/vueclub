@@ -54,7 +54,7 @@ function bouncerTick() {
   var l = queueList(), slot = 0; for (var i = 0; i < l.length; i++) if (l[i].id === myId) slot = i;
   var p = slotPos(slot); me.x = p.x; me.y = p.y; me.face = -Math.PI / 2;
   if (slot > 0) { quiz = null; bBusy = false; $('bq').textContent = 'File d\'attente : ' + slot + ' personne' + (slot > 1 ? 's' : '') + ' devant toi. Le videur s\'occupe d\'eux.'; $('ba').innerHTML = ''; return; }
-  if (!window.QUIZ_ON) { if (!bBusy) { bBusy = true; $('bq').textContent = 'Bonsoir. Entre, bonne soirée.'; $('ba').innerHTML = ''; setTimeout(passDoor, 1100); } return; }
+  if (!window.QUIZ_ON) { if (!bBusy) { bBusy = true; $('bq').textContent = 'Bienvenue au VU Club, 1 boisson offerte.'; $('ba').innerHTML = ''; setTimeout(passDoor, 1100); } return; }
   if (!quiz && !bBusy) { quiz = shuffle(QUIZ.slice()).slice(0, 2); qi = 0; askQ(); }
 }
 function askQ() {
@@ -134,14 +134,11 @@ function gritPass(g) {
     g.fillStyle = col; for (var d = 0; d < 4; d++) { var dx = (d - 1.5) * size * 0.34, dl = 8 + R() * 26; g.fillRect(dx, 6, 3, dl); g.beginPath(); g.arc(dx + 1.5, 6 + dl, 3, 0, 6.3); g.fill(); }
     g.restore();
   }
-  function splat(x, y, col, r) { g.fillStyle = col; g.globalAlpha = 0.8; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); for (var q = 0; q < 9; q++) { var a = R() * 6.3, dd = r * (1.1 + R() * 1.4); g.beginPath(); g.arc(x + Math.cos(a) * dd, y + Math.sin(a) * dd, 1.5 + R() * 3.5, 0, 6.3); g.fill(); } g.globalAlpha = 1; }
-  /* mur du fond (haut), couloir bar, flancs, facade */
+/* mur du fond (haut), couloir bar, flancs, facade */
   tag('VU', 140, 36, -0.04, COL[0], 34); tag('NIGHT', 420, 34, 0.03, COL[3], 30); tag('club', 820, 34, -0.03, COL[2], 32); tag('LIVE', 1700, 34, 0.04, COL[1], 32); tag('FUNK', 2300, 34, -0.03, COL[4], 30);
   tag('VU', 26, 560, -1.45, COL[2], 34); tag('BASS', 28, 1000, -1.55, COL[0], 32); tag('JET', 2574, 700, 1.5, COL[1], 34); tag('SET', 2576, 1100, 1.55, COL[3], 30);
   tag('DJ', 1960, 640, 0.02, COL[0], 28); tag('VU', 2200, 1190, 0.03, COL[3], 26);
   tag('RAVE', 240, 1790, -0.05, COL[1], 40); tag('VUclub', 1050, 1795, 0.03, COL[4], 38); tag('FRESH', 1750, 1800, -0.04, COL[2], 38); tag('GROOVE', 2350, 1795, 0.04, COL[0], 36);
-  /* spray au sol, pochoirs */
-  for (var p = 0; p < 26; p++) splat(80 + R() * (W - 160), 100 + R() * 1640, COL[(R() * 5) | 0], 8 + R() * 16);
   tag('VU', 820, 1110, -0.1, COL[3], 44); tag('VU', 1780, 1100, 0.1, COL[2], 44); tag('GO', 300, 1100, 0.05, COL[1], 36);
   /* fleches / marquage au sol facon jeu video */
   g.fillStyle = 'rgba(255,212,0,0.28)'; for (var ar = 0; ar < 5; ar++) { var ax = 1210 + ar * 38; g.beginPath(); g.moveTo(ax, 1700); g.lineTo(ax + 22, 1722); g.lineTo(ax, 1744); g.lineTo(ax + 8, 1722); g.fill(); }
@@ -196,10 +193,10 @@ function renderDrinks() { drP.innerHTML = ''; DRINKS.forEach(function (d) { var 
 renderDrinks();
 $('emoBtn').onclick = function () { toggle('emoPanel'); };
 $('danceBtn').onclick = cycleDance;
-$('helpBtn').onclick = function () { WM.toggle('help'); };
+if ($('helpBtn')) $('helpBtn').onclick = function () { WM.toggle('help'); };
 $('helpClose').onclick = function () { WM.close('help'); };
 $('actBtn').onclick = interact;
-$('musicBtn').onclick = function () { WM.toggle('musicPanel'); };
+if ($('musicBtn')) $('musicBtn').onclick = function () { WM.toggle('musicPanel'); };
 $('chatBtn').onclick = function () { openChat(!WM.isOpen('chatPanel')); };
 $('scrBtn').onclick = function () { if (me.dj || me.q) return; me.x = 1300; me.y = 262; me.face = -Math.PI / 2; me.sit = -1; sendPos(true); };
 $('fxBtn').onclick = function () { fx = fx ? 0 : 1; $('fxBtn').style.opacity = fx ? 1 : 0.5; };
@@ -212,6 +209,37 @@ function doEmote(e) { emoteMe = { e: e, until: now() + 3500 }; net('em', { i: my
 function now() { return performance.now(); }
 function setCoins(v) { me.coins = Math.max(0, Math.round(v)); localStorage.setItem('vc_coins', me.coins); $('coins').textContent = '⚡ ' + me.coins; }
 
+/* ---------- verre de bienvenue + ivresse (beta, local session): flou leger + vacillement, redescend avec le temps ---------- */
+var welcomed = false, drunk = 0, drunkAcc = 0;
+function addDrunk(n) { drunk = Math.max(0, Math.min(100, drunk + n)); }
+/* ---------- popularite (beta, locale a la session): danse, verres, commandes au bar ---------- */
+var POP = { v: 0, el: null, fill: null, max: false };
+function popInit() {
+  if (POP.el) return; var d = document.createElement('div'); d.id = 'popbar';
+  d.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:31;display:flex;align-items:center;gap:6px;background:rgba(10,10,16,0.85);border:1px solid #333;border-radius:10px;padding:3px 10px;font:700 11px -apple-system,sans-serif;color:#ffd400;pointer-events:none';
+  var b = document.createElement('div'); b.style.cssText = 'width:90px;height:8px;background:#222;border-radius:4px;overflow:hidden';
+  var f = document.createElement('div'); f.style.cssText = 'height:100%;width:0%;background:linear-gradient(90deg,#ff3ea5,#ffd400);transition:width .4s';
+  b.appendChild(f); d.appendChild(document.createTextNode('\u2b50')); d.appendChild(b);
+  var t = document.createElement('span'); t.id = 'popct'; t.textContent = '0'; d.appendChild(t);
+  document.body.appendChild(d); POP.el = d; POP.fill = f;
+}
+function addPop(n) {
+  popInit(); POP.v = Math.max(0, Math.min(100, POP.v + n));
+  POP.fill.style.width = POP.v + '%'; var t = document.getElementById('popct'); if (t) t.textContent = POP.v;
+  if (POP.v >= 100 && !POP.max) { POP.max = true; feed('\u2b50 Popularit\u00e9 au max : star du club !'); }
+}
+/* ---------- verres poses dans le club: on peut les prendre (reviennent ~90 s plus tard, localement) ---------- */
+var GLCOLS = ['#ff3ea5', '#ffd400', '#12c8b8', '#a24bff', '#ff8c42', '#7bd62a'];
+var glasses = GLASSES.map(function (g) { return { x: g[0], y: g[1], taken: 0 }; });
+function drawGlasses() {
+  var t = Date.now();
+  glasses.forEach(function (gl, i) {
+    if (gl.taken) { if (t - gl.taken > 90000) gl.taken = 0; else return; }
+    ctx.fillStyle = 'rgba(215,235,255,0.92)'; ctx.fillRect(gl.x - 4, gl.y - 12, 8, 12);
+    ctx.fillStyle = GLCOLS[i % GLCOLS.length]; ctx.fillRect(gl.x - 4, gl.y - 6, 8, 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(gl.x - 4, gl.y - 12, 8, 2);
+  });
+}
 /* ---------- interactions ---------- */
 function rectDist(px, py, r) { var cx = Math.max(r[0], Math.min(px, r[0] + r[2])), cy = Math.max(r[1], Math.min(py, r[1] + r[3])); return Math.hypot(px - cx, py - cy); }
 function findInter() {
@@ -220,6 +248,7 @@ function findInter() {
   var best = null, bd = 1e9;
   INTER.forEach(function (it) { var d = rectDist(me.x, me.y, it.rect); if (d < it.range && d < bd) { best = it; bd = d; } });
   if (best) return best;
+  for (var gi = 0; gi < glasses.length; gi++) { var g2 = glasses[gi]; if (!g2.taken && Math.hypot(me.x - g2.x, me.y - g2.y) < 64) return { id: 'glass', g: gi, label: 'Prendre le verre (E)' }; }
   for (var i = 0; i < SEATS.length; i++) { var s = SEATS[i]; if (Math.hypot(me.x - s.x, me.y - s.y) < 46) return { id: 'seat', seat: i, label: 'S\'asseoir (E)' }; }
   return null;
 }
@@ -227,6 +256,7 @@ function interact() {
   var it = findInter(); if (!it) return;
   if (it.id === 'stand') { me.sit = -1; me.y += 28 * (Math.sin(me.face) > 0 ? 1 : -1); sendPos(true); return; }
   if (it.id === 'seat') { var s = SEATS[it.seat]; me.sit = it.seat; me.x = s.x; me.y = s.y; me.face = s.face; me.dance = 0; $('danceBtn').textContent = '💃 Danser'; sendPos(true); return; }
+  if (it.id === 'glass') { var gl = glasses[it.g]; if (!gl || gl.taken) return; if (me.drink) { feed('Tu as d\u00e9j\u00e0 un verre en main.'); return; } gl.taken = Date.now(); me.drink = '\ud83c\udf78'; addPop(5); addDrunk(20); sendPos(true); net('gl', { i: myId, g: it.g }); feed('\ud83c\udf78 Tu as pris le verre pos\u00e9 l\u00e0. Chhht.'); setTimeout(function () { if (me.drink === '\ud83c\udf78') { me.drink = ''; sendPos(true); } }, 25000); return; }
   if (it.id === 'bar') { toggle('drinkPanel'); return; }
   if (it.id === 'flyers') { WM.open('flyerPanel'); return; }
   if (it.id === 'dealer') { WM.open('dealPanel'); return; }
@@ -238,7 +268,7 @@ function interact() {
 function order(d) {
   if (me.coins < d.p) { feed('Pas assez de ⚡ pour ' + d.n + '. Danse sur la piste pour en gagner.'); return; }
   WM.close('drinkPanel'); setCoins(me.coins - d.p);
-  bartender.shake = 1.6; me.drink = d.e; sendPos(true); net('drink', { i: myId, e: d.e });
+  bartender.shake = 1.6; me.drink = d.e; addPop(3); addDrunk(30); sendPos(true); net('drink', { i: myId, e: d.e });
   feed('🍹 Le barman te sert : ' + d.n + ' (-' + d.p + '⚡)');
   setTimeout(function () { if (me.drink === d.e) { me.drink = ''; sendPos(true); } }, 25000);
 }
@@ -332,7 +362,7 @@ function zoneSync() {
 function zoneReset() { Object.keys(zch).forEach(function (k) { var o = zch[k]; delete zch[k]; if (o && o.c) { try { sb.removeChannel(o.c); } catch (e) {} } }); }
 setInterval(zoneSync, 500);
 var known = {}, rejoinT = 0;
-var RATE = { dk: [2, 4], p: [40, 40], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], m: [4, 6], ask: [2, 4], np: [8, 30], vs: [30, 60], tk: [3, 8] }, buckets = {}, netErr = 0, netDrop = 0;
+var RATE = { dk: [2, 4], p: [40, 40], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], m: [4, 6], ask: [2, 4], np: [8, 30], vs: [30, 60], tk: [3, 8], gl: [1, 3] }, buckets = {}, netErr = 0, netDrop = 0;
 function allow(ev, id) { // seau a jetons par emetteur et par evenement (anti-flood)
   var r = RATE[ev]; if (!r) return false; var k = ev + '|' + id, t = Date.now(), b = buckets[k];
   if (!b) { b = buckets[k] = { n: r[1], t: t }; if (Object.keys(buckets).length > 600) buckets = {}; }
@@ -350,6 +380,7 @@ function join() {
   on('em', function (m) { var p = m.payload, r = p && remotes[p.i]; if (r && EMOTES.concat(['📸', '💦']).indexOf(p.e) >= 0) r.emote = { e: p.e, until: now() + 3500 }; });
   on('drink', function () { bartender.shake = 1.4; });
   on('fog', function () { fogBurst = 1; });
+  on('gl', function (m) { var p = m.payload, g2 = p && glasses[p.g | 0]; if (g2 && p.i !== myId) g2.taken = Date.now(); });
   on('rep', function (m) { onReport(m.payload); });
   on('vs', function (m) { try { VCVOICE.onSig(m.payload); } catch (e) {} });
   on('tk', function (m) { try { VCVOICE.onTalk(m.payload); } catch (e) {} });
@@ -360,7 +391,7 @@ function join() {
   ch.on('presence', { event: 'sync' }, function () {
     var st = ch.presenceState(), ids = Object.keys(st), d = null;
     var best = -1; ids.forEach(function (k) { (st[k] || []).forEach(function (x) { if (x.dj) { var v = +x.dj || 1; if (v >= best) { best = v; d = k; } } }); });
-    if (me.dj && d && d !== myId) { me.dj = false; me.x = DJFREE.x; me.y = DJFREE.y; djStop(); track(); feed('Un autre DJ a pris les platines.'); } // conflit: le dernier arrive gagne
+    if (me.dj && d && d !== myId) { me.dj = false; djStop(); track(); feed('Un autre DJ a pris les platines.'); } // conflit: le dernier arrive gagne
     $('count').textContent = ids.length + (ids.length > 1 ? ' en ligne' : ' en ligne');
     if (djId && djId !== d && djId !== myId) djStop('Le DJ a quitté les platines.');
     if (d !== djId) djSeenAt = now(); djId = d; var nm = '';
@@ -440,9 +471,9 @@ function refreshMusicUI() {
   $('queue').innerHTML = queue.length ? 'À suivre : ' + queue.map(function (q) { return esc(q.title || q.vid); }).join(' · ') : '';
 }
 function toggleDJ() {
-  if (me.dj) { djStop(); me.dj = false; me.x = DJFREE.x; me.y = DJFREE.y; track(); sendPos(true); refreshMusicUI(); feed('Tu as quitté les platines.'); return; }
+  if (me.dj) { djStop(); me.dj = false; track(); sendPos(true); refreshMusicUI(); feed('Tu as quitté les platines.'); return; }
   if (djId && djId !== myId && !djStale()) { feed('🎧 Un DJ est déjà aux platines.'); WM.open('musicPanel'); return; }
-  djSince = Date.now(); me.dj = true; me.sit = -1; me.dance = 0; me.x = DJPOS.x; me.y = DJPOS.y; me.face = Math.PI / 2; track(); sendPos(true);
+  djSince = Date.now(); me.dj = true; me.sit = -1; me.dance = 0; track(); sendPos(true);
   WM.open('musicPanel'); refreshMusicUI(); feed('🎧 Tu es aux platines. Ajoute un lien YouTube.');
 }
 $('djBtn').onclick = function () { if (me.dj) toggleDJ(); else if (djId && !djStale()) feed('🎧 Un DJ est déjà aux platines.'); else toggleDJ(); };
@@ -722,8 +753,9 @@ function svInit() {
 function svMarquee() { var e = $('mqin'); if (!e) return; var t = (CLUB.marquee || 'VUclub') + '   ✦   '; e.textContent = t + t + t; e.style.animationDuration = Math.max(10, Math.round(t.length * 0.9)) + 's'; }
 function svSize() {
   if (!SV.box) return; var w = innerWidth, hh, has = !!(CLUB.video || CLUB.stream);
-  if (!has) { hh = 96; SV.vin.style.display = 'none'; SV.vs.style.display = 'none'; SV.tp.style.display = 'none'; }
-  else {
+  if (!has) { SV.box.style.display = 'none'; SV.vin.style.display = 'none'; SV.vs.style.display = 'none'; SV.tp.style.display = 'none'; svLayout(); SV.dims = { w: w, h: 0, ratio: 0, dpr: window.devicePixelRatio || 1, src: 'aucun' }; return; }
+  SV.box.style.display = 'block';
+  {
     hh = SV.tall ? Math.min(Math.round(w * 9 / 16), Math.round(innerHeight * 0.45)) : Math.min(Math.round(innerHeight * 0.22), 170);
     hh = Math.max(46, hh); var sc = Math.max(w / 640, hh / 360), tr = 'translate(-50%,-50%) scale(' + sc.toFixed(3) + ')';
     var isTp = CLUB.video === 'testpattern' && !CLUB.stream; SV.tp.style.display = isTp ? 'block' : 'none'; if (isTp) { SV.tp.style.transform = tr; SV.vin.style.display = 'none'; SV.vs.style.display = 'none'; }
@@ -793,12 +825,14 @@ var beat = 0;
 function draw(t, dt) {
   try { svPlace(); } catch (e) {}
   var ts = t / 1000, inten = CLUB.scene === 'blackout' ? 0.04 : CLUB.scene === 'max' ? 1.15 : (cur && playing) ? 1 : 0.45, bp = (ts * 124 / 60) % 1; beat = Math.pow(1 - bp, 3) * inten;
+  if (drunk > 8) { cam.x += Math.sin(ts * 1.3) * drunk * 0.2; cam.y += Math.cos(ts * 1.1) * drunk * 0.2; }
   camR.x = Math.round(cam.x / 4) * 4; camR.y = Math.round(cam.y / 4) * 4;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#030303'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(K, 0, 0, K, cvOx - camR.x * K, cvOy - camR.y * K);
   var hw = cvOx / K + 8, hh = cvOy / K + 8, vx0 = camR.x - hw, vy0 = camR.y - hh, vx1 = camR.x + hw, vy1 = camR.y + hh;
   ctx.drawImage(staticCv, 0, 0, W, H);
   drawNPCs(ts, dt);
+  try { drawGlasses(); } catch (e) {}
   var list = [];
   Object.keys(remotes).forEach(function (id) { var r = remotes[id]; r.sitting = r.sit === 1; r.self = false; list.push([id, r]); });
   me.sitting = me.sit >= 0; me.self = true; me.bubble = bubble; me.emote = emoteMe; me.n = me.name; me.c = me.color; list.push([myId, me]);
@@ -806,20 +840,17 @@ function draw(t, dt) {
   list.forEach(function (it) { var p = it[1]; if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 80 || p.y > vy1 + 60) return; drawAvatar(ctx, p, it[0], ts); });
   ctx.fillStyle = 'rgba(8,6,28,0.15)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  // boule a facettes (pixel)
-  (function () { var bx = BALL.x, by = BALL.y; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(bx - 20, by + 20, 40, 8); ctx.fillStyle = '#0a0a12'; ctx.fillRect(bx - 24, by - 16, 48, 40); ctx.fillRect(bx - 16, by - 24, 32, 56); ctx.fillStyle = '#7e8c96'; ctx.fillRect(bx - 20, by - 16, 40, 32); ctx.fillRect(bx - 12, by - 20, 24, 40);
-    for (var m = -2; m <= 1; m++) for (var m2 = -2; m2 <= 1; m2++) { ctx.fillStyle = (m + m2) & 1 ? '#cfdae2' : '#9fb0bc'; ctx.fillRect(bx + m * 10, by + m2 * 8, 8, 8); }
-     })();
   if (!CLUB.video) { ctx.globalAlpha = 1; ctx.fillStyle = '#060404'; ctx.fillRect(1092, 64, 416, 92); var sc = CLUB.screen ? String(CLUB.screen).toUpperCase().slice(0, 16) : ''; VCPIX.text(ctx, 'ECRAN GEANT', 1300, 84, 1, '#e8c27a', 4, { out: '#060404' }); if (sc) VCPIX.text(ctx, sc, 1300, 116, 1, '#b79a6a', 4, {}); else { VCPIX.text(ctx, 'AUCUNE VIDEO', 1300, 112, 1, '#b79a6a', 4, {}); VCPIX.text(ctx, 'POUR LE MOMENT', 1300, 132, 1, '#7a6a4a', 4, {}); } }
   else if (CLUB.screen) { ctx.globalAlpha = 1; ctx.fillStyle = '#050505'; ctx.fillRect(1100, 72, 400, 76); VCPIX.text(ctx, String(CLUB.screen).toUpperCase().slice(0, 15), 1300, 112, 1, '#e8c27a', 4, {}); }
   try { drawWaves(ts); } catch (e) {}
   var nf = fx ? 12 : 6; for (var f = 0; f < nf; f++) { var fxp = ((ts * (8 + f * 3) + f * 420) % (W + 600)) - 300, fyp = 200 + ((f * 337) % (H - 400)) + Math.sin(ts * 0.2 + f) * 60; ctx.globalAlpha = 0.09 + (fogBurst > 0 && f % 2 ? fogBurst * 0.15 : 0); ctx.drawImage(sprites.fog, fxp - 260, fyp - 200, 520, 400); }
   if (fogBurst > 0) { ctx.globalAlpha = Math.min(0.5, fogBurst * 0.5); ctx.drawImage(sprites.fog, 1100, 150, 700, 600); fogBurst -= dt * 0.15; }
   ctx.globalAlpha = 1;
+  if (me.y > 1800) { ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, W, 1788); }
   // overlay: labels, flash, vignette at full resolution
   var d = cv2._d; c2.setTransform(d, 0, 0, d, 0, 0); c2.clearRect(0, 0, vw, vh);
   c2.setTransform(d * zoom, 0, 0, d * zoom, d * (vw / 2 - camR.x * zoom), d * (vh / 2 - camR.y * zoom));
-  list.forEach(function (it) { var p = it[1]; if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 80 || p.y > vy1 + 60) return; drawLabel(c2, p, t); });
+  list.forEach(function (it) { var p = it[1]; if (p.x < vx0 - 60 || p.x > vx1 + 60 || p.y < vy0 - 80 || p.y > vy1 + 60) return; if (me.y > 1800 && p.y < 1788) return; drawLabel(c2, p, t); });
   c2.font = 'bold 11px Arial'; c2.textAlign = 'center'; c2.fillStyle = '#c98f5a'; c2.fillText('Barman', bartender.x || 380, 276);
   c2.fillStyle = '#d9a441'; c2.fillText('Videur', BOUNCER.x, BOUNCER.y - 24);
   c2.setTransform(d, 0, 0, d, 0, 0);
@@ -892,13 +923,15 @@ function loop(t) {
   if (m > 0.12) {
     if (me.sit >= 0) me.sit = -1;
     if (m > 1) { ax /= m; ay /= m; } var sp = 215 * dt, nx = me.x + ax * sp, ny = me.y + ay * sp;
-    if (me.dj) { nx = Math.max(1100, Math.min(1500, me.x + ax * sp * 0.4)); if (!blockedAt(nx, me.y)) me.x = nx; }
-    else { if (!blockedAt(nx, me.y)) me.x = nx; if (!blockedAt(me.x, ny)) me.y = ny; }
+    if (!blockedAt(nx, me.y)) me.x = nx; if (!blockedAt(me.x, ny)) me.y = ny;
     me.face = Math.atan2(ay, ax); if (me.dance) { me.dance = 0; $('danceBtn').textContent = '💃 Danser'; }
   }
   bouncerTick();
   // earn coins: dancing on the dance floor
-  if (me.dance && !me.q && me.x > DANCE.x && me.x < DANCE.x + DANCE.w && me.y > DANCE.y && me.y < DANCE.y + DANCE.h) { danceAcc += dt; if (danceAcc >= 5) { danceAcc = 0; setCoins(me.coins + 3); feed('+3 ⚡ (tu danses sur la piste)'); } }
+  if (me.dance && !me.q && me.x > DANCE.x && me.x < DANCE.x + DANCE.w && me.y > DANCE.y && me.y < DANCE.y + DANCE.h) { danceAcc += dt; if (danceAcc >= 5) { danceAcc = 0; setCoins(me.coins + 3); addPop(2); feed('+3 ⚡ (tu danses sur la piste)'); } }
+  if (!welcomed && !me.q && me.y < 1780) { welcomed = true; me.drink = '\ud83c\udf78'; addDrunk(10); sendPos(true); feed('\ud83c\udf78 Bienvenue au VUclub ! La maison t\'offre un verre.'); }
+  drunkAcc += dt; if (drunkAcc >= 2) { drunkAcc = 0; if (drunk > 0) drunk--; }
+  var bl = drunk > 10 ? Math.min(2.5, drunk / 40) : 0; cv.style.filter = bl ? 'blur(' + bl.toFixed(1) + 'px)' : '';
   if (!me.q) { presAcc += dt; if (presAcc >= 60) { presAcc = 0; setCoins(me.coins + 5); feed('+5 ⚡ (présence dans le club)'); } }
   sendPos(false);
   var tn = now(), rt = tn - POS_MS - 50; // delai d'interpolation = un intervalle d'envoi + marge
@@ -928,7 +961,7 @@ function startGame() {
   if (qs.get('skip') === '1') { passDoor(); } else enterQueue();
 }
 resize(); requestAnimationFrame(loop);
-window.__vc = { sv: function () { svApply(); }, svsize: function () { return SV.dims; }, club: CLUB, me: me, remotes: remotes, net: net, feed: feed, myId: myId, blocked: blocked, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale(), decks: DECKS, xf: XF, curB: curB ? curB.vid : null, ytBReady: ytBReady }; } };
+window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return drunk; }, glasses: glasses, pop: function () { return POP.v; }, sv: function () { svApply(); }, svsize: function () { return SV.dims; }, club: CLUB, me: me, remotes: remotes, net: net, feed: feed, myId: myId, blocked: blocked, metrics: function () { return JSON.parse(JSON.stringify(M)); }, stat: function () { return { netErr: netErr, netDrop: netDrop, djId: djId, stale: djStale(), decks: DECKS, xf: XF, curB: curB ? curB.vid : null, ytBReady: ytBReady }; } };
 /* ---------- gestionnaire central des fenetres (wm.js): calques, politiques, un seul ouvert, X, Echap (element le plus haut seulement), clic hors fenetre ---------- */
 (function () {
   var IDS = ['emoPanel', 'drinkPanel', 'chatPanel', 'musicPanel', 'help', 'pmenu', 'flyerPanel', 'dealPanel'];
@@ -959,7 +992,7 @@ window.__vc = { sv: function () { svApply(); }, svsize: function () { return SV.
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 36, busy = false;
+  var BUILD = 37, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
