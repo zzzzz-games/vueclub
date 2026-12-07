@@ -1098,7 +1098,7 @@ function startGame() {
   setInterval(function () { // socket mort sans onLeave (Android: veille, changement de reseau)
     if (!started || !room || !online || document.hidden) return;
     net('hb', {});
-    if (Date.now() - lastRx > 9000) { var r = room; room = null; setNet(false); try { r.leave(false); } catch (x) {} tryReconnect(); }
+    if (Date.now() - lastRx > 6500) { var r = room; room = null; setNet(false); try { r.leave(false); } catch (x) {} tryReconnect(); } // 2 battements manques = mort
   }, 3000);
   // dezoom : bouton carte (vue d'ensemble) + molette
   var mapBtn = document.createElement('button'); mapBtn.id = 'mapBtn'; mapBtn.type = 'button';
@@ -1148,7 +1148,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 59, busy = false;
+  var BUILD = 60, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
