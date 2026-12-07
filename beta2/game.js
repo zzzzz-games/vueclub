@@ -383,12 +383,23 @@ function onReport(p) {
 /* ---------- network (light packets, interpolated) ---------- */
 /* ---------- reseau beta2: serveur Colyseus autoritaire (etat partage, fin des fantomes) ---------- */
 var SERV_URL = qs.get('serv') || (location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'ws://' + location.hostname + ':2567' : 'wss://vuclub-beta.onrender.com');
+// v59: le serveur gratuit (Render) s'endort apres ~15 min sans visite et met ~30 s a se reveiller.
+// On le reveille des l'affichage de la page, pendant que le joueur tape son pseudo.
+var HEALTH_URL = SERV_URL.replace(/^ws/, 'http').replace(/\/$/, '') + '/healthz';
+function warmServer() { try { fetch(HEALTH_URL, { mode: 'no-cors', cache: 'no-store' }).catch(function () {}); } catch (e) {} }
+warmServer();
+var warmT = setInterval(function () { if (online) { clearInterval(warmT); warmT = 0; } else warmServer(); }, 8000);
 var UID = (function () {
   try { var u = localStorage.getItem('vc_uid'); if (!u) { u = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('vc_uid', u); } return u; }
   catch (e) { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
 })();
 var room = null, mySession = '', online = false, djId = null, lastSent = 0, lastFull = 0, lastSig = '', joinTries = 0, known = {}, rejoinT = 0, djOptT = 0, lastMu = null, lastRx = Date.now(), reconnecting = false, rtoken = '';
-function setNet(ok) { online = ok; var n = $('net'); n.className = 'net ' + (ok ? 'ok' : 'bad'); n.title = ok ? 'Connecte' : 'Reconnexion...'; }
+var wasOnline = false, wakeEl = null;
+function setNet(ok) { online = ok; var n = $('net'); n.className = 'net ' + (ok ? 'ok' : 'bad'); n.title = ok ? 'Connecte' : 'Reconnexion...';
+  if (!wakeEl) { wakeEl = document.createElement('div'); wakeEl.id = 'wakeBanner'; wakeEl.style.cssText = 'position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:60;padding:8px 14px;border-radius:12px;background:#111d;border:2px solid #ff3b5c;color:#fff;font:bold 13px monospace;max-width:92vw;text-align:center;'; document.body.appendChild(wakeEl); }
+  if (ok) { wasOnline = true; wakeEl.style.display = 'none'; }
+  else { wakeEl.textContent = wasOnline ? '\u23F3 Reconnexion en cours...' : '\u23F3 Le serveur se r\u00e9veille (gratuit), encore quelques secondes...'; wakeEl.style.display = 'block'; }
+}
 var M = { rx: 0, tx: 0, frames: 0, slow: 0, rejoin: 0, last: { rx: 0, tx: 0, frames: 0, t: 0 }, fps: 0, rxs: 0, txs: 0, worst: 0 };
 function net(ev, p) { M.tx++; if (room && online) { try { room.send(ev, p); } catch (e) {} } }
 var RATE = { dk: [2, 4], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], vs: [30, 60], tk: [3, 8], gl: [1, 3] }, buckets = {}, netErr = 0, netDrop = 0;
@@ -489,7 +500,7 @@ function join() {
   var cli = new Colyseus.Client(SERV_URL);
   cli.joinOrCreate('club', { n: me.name, c: me.color, u: UID }).then(function (r) { wire(r, true); }).catch(function () {
     setNet(false); joinTries++; M.rejoin++;
-    if (!rejoinT) rejoinT = setTimeout(function () { rejoinT = 0; if (started) join(); }, Math.min(15000, 2500 * joinTries));
+    if (!rejoinT) rejoinT = setTimeout(function () { rejoinT = 0; if (started) join(); }, Math.min(5000, 2500 * joinTries));
   });
 }
 function onPos(p, zk) {
@@ -1137,7 +1148,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 58, busy = false;
+  var BUILD = 59, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
