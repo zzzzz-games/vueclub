@@ -401,6 +401,20 @@ function setNet(ok) { online = ok; var n = $('net'); n.className = 'net ' + (ok 
   else { wakeEl.textContent = wasOnline ? '\u23F3 Reconnexion en cours...' : '\u23F3 Le serveur se r\u00e9veille (gratuit), encore quelques secondes...'; wakeEl.style.display = 'block'; }
 }
 var M = { rx: 0, tx: 0, frames: 0, slow: 0, rejoin: 0, last: { rx: 0, tx: 0, frames: 0, t: 0 }, fps: 0, rxs: 0, txs: 0, worst: 0 };
+/* v62: journal de bord local — chaque coupure est notee ici puis envoyee au serveur a la reconnexion */
+var DIAG = [], diagLast = {};
+try { DIAG = JSON.parse(localStorage.getItem('vc_diag') || '[]'); } catch (e) {}
+function dlog(ev, info) {
+  var t = Date.now(); if (diagLast[ev] && t - diagLast[ev] < 5000) return; diagLast[ev] = t;
+  DIAG.push([Math.round(t / 1000), ev, String(info == null ? '' : info).slice(0, 80)]);
+  if (DIAG.length > 60) DIAG = DIAG.slice(-60);
+  try { localStorage.setItem('vc_diag', JSON.stringify(DIAG)); } catch (e) {}
+}
+function diagFlush() { // a la (re)connexion: le serveur note notre journal dans ses logs
+  if (!DIAG.length) return;
+  var dl = DIAG; DIAG = []; try { localStorage.setItem('vc_diag', '[]'); } catch (e) {}
+  net('diag', { l: dl.slice(-40).map(function (x) { return x[0] + ' ' + x[1] + (x[2] ? ' ' + x[2] : ''); }) });
+}
 function net(ev, p) { M.tx++; if (room && online) { try { room.send(ev, p); } catch (e) {} } }
 var RATE = { dk: [2, 4], chat: [1.5, 4], em: [1, 3], drink: [1, 3], fog: [0.3, 1], rep: [0.2, 2], adm: [5, 20], vs: [30, 60], tk: [3, 8], gl: [1, 3] }, buckets = {}, netErr = 0, netDrop = 0;
 function allow(ev, id) { // seau a jetons par emetteur et par evenement (anti-flood)
@@ -460,6 +474,7 @@ function stateSync(st) {
 function wire(r, fresh) {
   room = r; mySession = r.sessionId; window.__room = r; rtoken = r.reconnectionToken || '';
   lastRx = Date.now(); joinTries = 0; setNet(true);
+  diagFlush();
   if (fresh) setTimeout(function () { net('ask', {}); }, 800);
   r.onMessage('hb', function () { lastRx = Date.now(); });
   r.onMessage('chat', function (p) { M.rx++; try { if (!p || !allow('chat', p.i) || blocked[p.i]) return; var t2 = filt(String(p.t || '').slice(0, 140)); var rr = remotes[p.i]; if (rr) rr.bubble = { t: t2, until: now() + 6000 }; logChat(String(p.n || '?').slice(0, 14), t2); } catch (e) { netErr++; } });
@@ -476,6 +491,7 @@ function wire(r, fresh) {
   r.onStateChange(function (st) { lastRx = Date.now(); stateSync(st); });
   r.onLeave(function (code) {
     if (room && room !== r) return; // vieux socket: la reconnexion a deja pris le relais
+    dlog('ws-close', 'code ' + code);
     room = null; setNet(false);
     if (!started) return;
     if (code === 4001) { started = false; feed('\u203a Tu t\u2019es connecte depuis un autre onglet ou appareil.'); return; }
@@ -488,8 +504,8 @@ function tryReconnect() { // meme session, meme place, pas de file: le serveur g
   var token = rtoken, t0 = Date.now(), cli = new Colyseus.Client(SERV_URL);
   (function step() {
     if (!started) { reconnecting = false; return; }
-    if (!token || Date.now() - t0 > 40000) { reconnecting = false; M.rejoin++; join(); return; } // dernier recours: nouvelle session
-    cli.reconnect(token).then(function (r) { reconnecting = false; M.rejoin++; wire(r, false); })
+    if (!token || Date.now() - t0 > 40000) { reconnecting = false; M.rejoin++; dlog('reconnect-expire'); join(); return; } // dernier recours: nouvelle session
+    cli.reconnect(token).then(function (r) { reconnecting = false; M.rejoin++; dlog('reconnecte'); wire(r, false); })
       .catch(function () { setTimeout(step, 1500); });
   })();
 }
@@ -498,7 +514,8 @@ function join() {
   if ((room && online) || reconnecting) return;
   if (room) { try { room.leave(); } catch (e) {} room = null; }
   var cli = new Colyseus.Client(SERV_URL);
-  cli.joinOrCreate('club', { n: me.name, c: me.color, u: UID }).then(function (r) { wire(r, true); }).catch(function () {
+  cli.joinOrCreate('club', { n: me.name, c: me.color, u: UID }).then(function (r) { dlog('connecte'); wire(r, true); }).catch(function () {
+    dlog('join-echec');
     setNet(false); joinTries++; M.rejoin++;
     if (!rejoinT) rejoinT = setTimeout(function () { rejoinT = 0; if (started) join(); }, Math.min(5000, 2500 * joinTries));
   });
@@ -534,14 +551,14 @@ function makePlayer(vid, startS) {
   ytReady = false; $('ytwrap').innerHTML = '<div id="ytp"></div>';
   var cfg = { width: 256, height: 200, playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin, start: startS || 0 },
     events: { onReady: function () { ytReady = true; try { yt.setPlaybackQuality('small'); } catch (e) {} try { yt.setVolume(+$('vol').value); } catch (e) {} if (muted) { try { yt.mute(); } catch (e) {} } if (pendingState) { onMusic(pendingState); pendingState = null; } if (cur && cur.vid === DEF_VID && playing) { try { yt.playVideo(); } catch (e) {} } defApply(); },
-      onStateChange: function (e) { if (e.data === 0 && autoOn && CLUB.auto.on && !djId && !me.dj) { setTimeout(function () { if (autoOn && CLUB.auto.on && !djId && Date.now() - CLUB.auto.t0 > 5000) { CLUB.auto.t0 = Date.now(); try { yt.seekTo(0, true); yt.playVideo(); } catch (x) {} } }, 3000); } if (e.data === 0 && me.dj) djNext(); if (e.data === 0 && !me.dj && !djId && !CLUB.auto.on && cur && cur.vid === DEF_VID) { try { yt.seekTo(DEF_T0, true); yt.playVideo(); } catch (x) {} } if (e.data === 1 && cur && !cur.title) { try { cur.title = yt.getVideoData().title; refreshMusicUI(); if (me.dj) sendMusic(); } catch (x) {} } },
+      onStateChange: function (e) { if (e.data === 3 && !me.dj) dlog('yt-buffering'); if (e.data === 0 && autoOn && CLUB.auto.on && !djId && !me.dj) { setTimeout(function () { if (autoOn && CLUB.auto.on && !djId && Date.now() - CLUB.auto.t0 > 5000) { CLUB.auto.t0 = Date.now(); try { yt.seekTo(0, true); yt.playVideo(); } catch (x) {} } }, 3000); } if (e.data === 0 && me.dj) djNext(); if (e.data === 0 && !me.dj && !djId && !CLUB.auto.on && cur && cur.vid === DEF_VID) { try { yt.seekTo(DEF_T0, true); yt.playVideo(); } catch (x) {} } if (e.data === 1 && cur && !cur.title) { try { cur.title = yt.getVideoData().title; refreshMusicUI(); if (me.dj) sendMusic(); } catch (x) {} } },
       onError: function () { ytError(); } } };
   if (vid) cfg.videoId = vid;
   yt = new YT.Player('ytp', cfg);
 }
 window.onYouTubeIframeAPIReady = function () { makePlayer(null, 0); };
 window.__yt = function () { return yt; };
-function ytError() {
+function ytError() { dlog('yt-erreur');
   $('ytErr').textContent = 'Ce lien YouTube ne peut pas être lu (privé, supprimé ou intégration bloquée).';
   if (me.dj) { feed('⚠️ Vidéo indisponible, on passe à la suivante.'); djNext(); }
 }
@@ -1088,18 +1105,22 @@ function loop(t) {
 function startGame() {
   buildStatic(); resize(); started = true; $('hud').classList.remove('hidden'); $('fxBtn').style.opacity = fx ? 1 : 0.5; setCoins(me.coins);
   me.x = BOUNCER.x; me.y = BOUNCER.y + 60; cam.x = me.x; cam.y = me.y - 120;
+  try { if (!localStorage.getItem('vc_boot62')) { localStorage.setItem('vc_boot62', '1'); dlog('boot', navigator.userAgent.slice(0, 70)); } } catch (e) {}
   join(); logChat('', 'Bienvenue dans VUclub, ' + me.name + '. Clique un joueur pour le bloquer ou le signaler.', true);
   document.addEventListener('visibilitychange', function () {
+    dlog('vis', document.hidden ? 'cache' : 'visible');
     if (document.hidden) return;
     lastRx = Date.now(); // delai de grace apres un retour d'arriere-plan
     if (!online) { if (rtoken && !room) tryReconnect(); else join(); } else net('hb', {});
   });
   addEventListener('pagehide', function (e) { try { if (room) room.leave(!e.persisted); } catch (x) {} }); // bfcache: depart NON consenti, on pourra revenir
-  addEventListener('online', function () { if (!rejoinT && !reconnecting) { if (rtoken && !room) tryReconnect(); else join(); } });
+  addEventListener('pageshow', function (e) { dlog('pageshow', e.persisted ? 'bfcache' : ''); if (started && !online && !reconnecting) { if (rtoken && !room) tryReconnect(); else if (!room) join(); } }); // retour bfcache: relancer si le socket est mort
+  addEventListener('offline', function () { dlog('net-offline'); });
+  addEventListener('online', function () { dlog('net-online'); if (!rejoinT && !reconnecting) { if (rtoken && !room) tryReconnect(); else join(); } });
   setInterval(function () { // socket mort sans onLeave (Android: veille, changement de reseau)
     if (!started || !room || !online || document.hidden) return;
     net('hb', {});
-    if (Date.now() - lastRx > 6500) { var r = room; room = null; setNet(false); try { r.leave(false); } catch (x) {} tryReconnect(); } // 2 battements manques = mort
+    if (Date.now() - lastRx > 6500) { dlog('watchdog', Math.round((Date.now() - lastRx) / 1000) + 's sans reponse'); var r = room; room = null; setNet(false); try { r.leave(false); } catch (x) {} tryReconnect(); } // 2 battements manques = mort
   }, 3000);
   // dezoom : bouton carte (vue d'ensemble) + molette
   var mapBtn = document.createElement('button'); mapBtn.id = 'mapBtn'; mapBtn.type = 'button';
@@ -1149,7 +1170,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 61, busy = false;
+  var BUILD = 62, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
