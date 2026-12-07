@@ -593,7 +593,7 @@ function onMusic(p) {
   cur = { vid: vid, title: String(p.t || '').slice(0, 120) }; playing = !!p.pl;
   try {
     if (newVid) { yt.loadVideoById({ videoId: vid, startSeconds: pos }); if (!playing) yt.pauseVideo(); if (playing && !me.dj) feed('🎵 ' + (cur.title || 'Nouveau morceau') + ' — si la musique ne démarre pas, touche le bouton 🔊.'); }
-    else { var d = Math.abs(yt.getCurrentTime() - pos); if (playing && d > 2.5) yt.seekTo(pos, true); var st = yt.getPlayerState(); if (playing && st !== 1 && st !== 3) yt.playVideo(); if (!playing && st === 1) yt.pauseVideo(); }
+    else { var d = Math.abs(yt.getCurrentTime() - pos); if (playing && d > 4) yt.seekTo(pos, true); var st = yt.getPlayerState(); if (playing && st !== 1 && st !== 3) yt.playVideo(); if (!playing && st === 1) yt.pauseVideo(); } // v61: seuil 4 s, on ne coupe plus pour une derive legere
   } catch (e) {}
   if (muted) try { yt.mute(); } catch (e) {}
   refreshMusicUI();
@@ -710,7 +710,7 @@ function ambStart() {
 function unlockAudio() {
   ambStart();
   if (AMB && AMB.ac.state === 'running' && !audioOk) { audioOk = true; var b = $('sndBtn'); if (b) b.classList.add('hidden'); }
-  if (ytReady && playing && cur) { try { if (!muted) yt.unMute(); var us = yt.getPlayerState(); if (us !== 1 && us !== 3) { yt.seekTo(Math.max(0, (yt.getCurrentTime() || 0)), true); yt.playVideo(); } } catch (e) {} stuck = 0; $('sndBtn').classList.add('hidden'); }
+  if (ytReady && playing && cur) { try { if (!muted) yt.unMute(); var us = yt.getPlayerState(); if (us === 5 || us === -1) { yt.playVideo(); } else if (us === 2 || us === 0) { yt.playVideo(); } } catch (e) {} stuck = 0; $('sndBtn').classList.add('hidden'); } // v61: plus de seekTo a chaque toucher (chaque seek = un trou dans le son)
 }
 ['pointerup', 'click', 'touchend', 'keydown'].forEach(function (ev) { addEventListener(ev, unlockAudio, true); });
 function kick(t) { var o = AMB.ac.createOscillator(), g = AMB.ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28); o.connect(g); g.connect(AMB.mlp); o.start(t); o.stop(t + 0.3); }
@@ -722,7 +722,7 @@ function sched() {
   var ac = AMB.ac, spb = 60 / BPM, nowE = Date.now() / 1000, off = ac.currentTime - nowE;
   if (!AMBIANCE_ON || playing || muted) { nextBeat = 0; return; }
   if (!nextBeat || nextBeat < nowE - 0.2) nextBeat = Math.ceil(nowE / (spb / 2)) * (spb / 2);
-  while (nextBeat < nowE + 0.35) {
+  while (nextBeat < nowE + 1.0) { // v61: 1 s d'avance, le nappage ne coupe plus quand le telephone rame (avant 0,35 s)
     var idx = Math.round(nextBeat / (spb / 2)), t = nextBeat + off, step = ((idx % 16) + 16) % 16;
     if (t > ac.currentTime) { if (step % 2 === 0) kick(t); else { hat(t, 0.09, 0.22); bassN(t, BASSN[((idx >> 1) % 8 + 8) % 8]); } if (step % 4 === 0) hat(t, 0.03, 0.08); }
     nextBeat += spb / 2;
@@ -939,6 +939,7 @@ function autoApply() {
   if (!want) { if (autoOn) { autoOn = false; if (!djId) { cur = null; playing = false; if (ytReady) { try { yt.stopVideo(); } catch (e) {} } refreshMusicUI(); } } defApply(); return; }
   if (!ytReady) { setTimeout(autoApply, 1000); return; }
   var off = Math.max(0, (Date.now() - A.t0) / 1000), same = autoOn && cur && cur.vid === A.v;
+  try { var du0 = ytReady ? yt.getDuration() : 0; if (du0 > 0) off = off % du0; } catch (e) {} // v61: la video tourne en boucle (avant: seek au-dela de la fin = coupures en boucle)
   autoOn = true; cur = { vid: A.v, title: 'Auto-DJ' }; playing = true; queue = [];
   try { if (!same) yt.loadVideoById({ videoId: A.v, startSeconds: off }); else { if (Math.abs(yt.getCurrentTime() - off) > 3) yt.seekTo(off, true); var st = yt.getPlayerState(); if (st !== 1 && st !== 3) yt.playVideo(); } } catch (e) {}
   if (muted) try { yt.mute(); } catch (e) {}
@@ -1148,7 +1149,7 @@ window.__vc = { addPop: addPop, addDrunk: addDrunk, drunk: function () { return 
 
 /* ---------- mise a jour automatique: compare la version de la page servie (sans cache) a celle chargee ---------- */
 (function () {
-  var BUILD = 60, busy = false;
+  var BUILD = 61, busy = false;
   function toast() {
     var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:50;background:#2a0f0a;border:1px solid #d9822b;color:#fff;padding:10px 16px;border-radius:12px;font:14px system-ui';
     d.textContent = 'Nouvelle version, mise \u00e0 jour\u2026'; document.body.appendChild(d);
