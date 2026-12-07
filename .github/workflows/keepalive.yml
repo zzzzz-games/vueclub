@@ -1,0 +1,12 @@
+name: keepalive-vuclub
+# Reveille le serveur de jeu gratuit (Render l'endort apres ~15 min sans trafic).
+# Ping toutes les 10 min : le serveur reste chaud, le jeu demarre vite.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -s -m 60 https://vuclub-beta.onrender.com/healthz || true
