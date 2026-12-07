@@ -34,7 +34,13 @@ class ClubRoom extends Room {
     this.lastMove = {};
     this.kicked = new Set(); // sessions retirees par kickSession (pas de reconnexion pour elles)
     this.uids = {};          // sessionId -> identifiant stable du navigateur
+    this.joinT = {};         // sessionId -> heure d'arrivee (pour duree de session)
     this.onMessage('hb', (c) => c.send('hb')); // battement de coeur: le client detecte un socket mort
+    this.onMessage('diag', (c, m) => { // journal de bord du client, envoye a la reconnexion
+      if (!m || !Array.isArray(m.l)) return;
+      const p = this.state.players.get(c.sessionId);
+      m.l.slice(0, 40).forEach(x => console.log('DIAG', c.sessionId, p ? p.name : '?', cleanStr(x, 150)));
+    });
     this.setSimulationInterval((dt) => this.tick(dt / 1000), 66);
 
     this.onMessage('p', (c, m) => { // position + meta (meme forme que l'ancien client)
@@ -108,6 +114,8 @@ class ClubRoom extends Room {
     this.uids[client.sessionId] = uid;
     this.state.players.set(client.sessionId, p);
     activeSessions.add(client.sessionId);
+    this.joinT[client.sessionId] = Date.now();
+    console.log('JOIN', client.sessionId, p.name, '| en ligne:', this.state.players.size);
   }
   tick(dt) {
     // file du videur: le premier depuis >1,1 s entre
@@ -129,8 +137,10 @@ class ClubRoom extends Room {
   async onLeave(client, consented) {
     const id = client.sessionId;
     this.admins.delete(id);
-    if (this.kicked.delete(id)) return; // deja nettoye par kickSession
+    if (this.kicked.delete(id)) { console.log('KICK', id); return; } // deja nettoye par kickSession
     const p = this.state.players.get(id);
+    const dur = Math.round((Date.now() - (this.joinT[id] || Date.now())) / 1000);
+    console.log('LEAVE', id, p ? p.name : '?', consented ? '| depart volontaire' : '| COUPURE', '| apres', dur + 's');
     if (!consented && p) { // coupure reseau: 45 s pour revenir (meme sessionId, meme place, pas de file)
       p.off = true; // les clients masquent l'avatar et coupent sa voix pendant l'absence
       try {
@@ -138,13 +148,14 @@ class ClubRoom extends Room {
         const q = this.state.players.get(id);
         if (!q) { try { nc.leave(4001); } catch (e) {} return; } // vire pendant l'absence
         q.off = false;
+        console.log('REJOIN', id, q.name, '| coupure de', dur + 's effacee');
         return;
-      } catch (e) { /* delai depasse */ }
+      } catch (e) { console.log('GONE', id, p.name, '| pas revenu en 45s'); /* delai depasse */ }
     }
     this.releaseDj(id);
     this.state.players.delete(id);
     activeSessions.delete(id);
-    delete this.lastMove[id]; delete this.uids[id];
+    delete this.lastMove[id]; delete this.uids[id]; delete this.joinT[id];
   }
 }
 
@@ -169,4 +180,4 @@ const { WebSocketTransport } = require('@colyseus/ws-transport'); // installe av
 const game = new Server({ transport: new WebSocketTransport({ server: srv, pingInterval: 5000, pingMaxRetries: 4 }) });
 game.define('club', ClubRoom);
 const port = process.env.PORT || 2567;
-srv.listen(port, () => console.log('VUclub beta2 server on :' + port));
+srv.listen(port, () => console.log('VUclub beta2 server v62 on :' + port));
