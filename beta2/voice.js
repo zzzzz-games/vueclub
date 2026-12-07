@@ -164,7 +164,7 @@ var VCVOICE = (function () {
       var v = 0;
       if (p && !p.q && !p.off) { var d = Math.hypot(p.x - m.x, p.y - m.y); v = d <= R_IN ? 1 : d >= R_OUT ? 0 : 1 - (d - R_IN) / (R_OUT - R_IN); }
       el.volume = Math.max(0, Math.min(1, v));
-      if (v > 0.05 && !muted[pid]) duckUntil = Date.now() + 1800; // quelqu'un parle pres de moi
+      if (v > 0.15 && !muted[pid]) duckUntil = Date.now() + 1800; // quelqu'un parle pres de moi (v61: seuil 0,15, evite le pompage quand on bouge a la limite de portee)
     }
     if (talking) duckUntil = Date.now() + 1800; // moi aussi je parle
     window.__vcDuck = Date.now() < duckUntil; // game.js baisse la musique pendant ce temps
